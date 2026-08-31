@@ -1,0 +1,50 @@
+{
+  "name": "hi-ox-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "海鸥测绘 AI 智能客服前端（对接自研 Agent Harness 的 SSE 协议）",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc -b && vite build",
+    "type-check": "vue-tsc -b --noEmit",
+    "preview": "vite preview",
+    "lint": "npm run lint:eslint && npm run lint:stylelint",
+    "lint:eslint": "eslint . --fix",
+    "lint:stylelint": "stylelint \"src/**/*.{css,scss,vue}\" --fix",
+    "format": "prettier --write \"src/**/*.{js,ts,vue,css,scss,json,md}\"",
+    "format:check": "prettier --check \"src/**/*.{js,ts,vue,css,scss,json,md}\""
+  },
+  "dependencies": {
+    "axios": "^1.16.1",
+    "dompurify": "^3.4.14",
+    "marked": "^18.0.11",
+    "vue": "^3.5.34"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.0.2",
+    "@commitlint/config-conventional": "^21.0.2",
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.12.4",
+    "@vitejs/plugin-vue": "^6.0.6",
+    "@vue/tsconfig": "^0.9.1",
+    "eslint": "^10.4.1",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-prettier": "^5.5.6",
+    "eslint-plugin-vue": "^10.9.2",
+    "lefthook": "^2.1.9",
+    "prettier": "^3.8.3",
+    "sass": "^1.100.0",
+    "stylelint": "^17.13.0",
+    "stylelint-config-recommended-vue": "^1.6.1",
+    "stylelint-config-standard-scss": "^17.0.0",
+    "stylelint-order": "^8.1.1",
+    "stylelint-prettier": "^5.0.3",
+    "typescript": "~6.0.2",
+    "typescript-eslint": "^8.61.0",
+    "vite": "^8.0.12",
+    "vite-plugin-svg-icons": "^2.0.1",
+    "vue-eslint-parser": "^10.4.1",
+    "vue-tsc": "^3.2.8"
+  }
+}

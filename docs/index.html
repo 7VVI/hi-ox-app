@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>小达 · 智能客服 Agent — 极简版</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<script>
+tailwind.config={
+  theme:{
+    extend:{
+      fontFamily:{ sans:['"Noto Sans SC"','Amazon Ember','Helvetica','Arial','sans-serif'] },
+      colors:{
+        brand:{ 50:'#eff6ff',100:'#dbeafe',500:'#2563eb',600:'#1d5bff',700:'#1d4ed8' },
+        ink:'#0f1f3a', muted:'#6b7a94', line:'#eef2f8', card:'#f6f8ff'
+      },
+      boxShadow:{
+        soft:'0 8px 32px rgba(15,31,58,.06)',
+        card:'0 4px 18px rgba(15,31,58,.06)',
+        fab:'0 8px 24px rgba(37,99,235,.35)'
+      }
+    }
+  }
+}
+</script>
+<style>
+*{font-family:"Noto Sans SC","Amazon Ember",Helvetica,Arial,sans-serif}
+*{-webkit-tap-highlight-color:transparent}
+.scrollbar-none::-webkit-scrollbar{display:none}
+.scrollbar-none{scrollbar-width:none}
+.scrollbar-thin::-webkit-scrollbar{width:4px;height:4px}
+.scrollbar-thin::-webkit-scrollbar-thumb{background:#dbe2f0;border-radius:999px}
+.bubble-assistant{box-shadow:0 2px 12px rgba(15,31,58,.06);border:1px solid #eef2f8}
+.suggest-card{transition:all .22s cubic-bezier(.2,.8,.2,1)}
+.suggest-card:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(15,31,58,.08);border-color:#dbeafe}
+.suggest-card:active{transform:translateY(0) scale(.99)}
+.typing i{animation:typing 1s infinite}
+.typing i:nth-child(2){animation-delay:.2s}
+.typing i:nth-child(3){animation-delay:.4s}
+@keyframes typing{0%,60%,100%{opacity:.25;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
+@media (max-width:1023px){
+  .drawer{transform:translateX(-102%)}
+  .drawer.open{transform:translateX(0)}
+}
+</style>
+</head>
+<body class="bg-[#f4f7fb] text-ink antialiased overflow-hidden h-[100dvh]">
+
+<div class="flex h-full w-full max-w-[1440px] mx-auto lg:p-4 lg:gap-4">
+  <!-- LEFT SIDEBAR : 仅保留的侧栏 -->
+  <aside id="leftDrawer" class="drawer fixed lg:static inset-y-0 left-0 z-40 w-[300px] lg:w-[260px] shrink-0 bg-white lg:rounded-[20px] lg:shadow-soft lg:border border-line flex flex-col transition-transform duration-300 ease-out lg:translate-x-0 overflow-hidden">
+    <!-- Brand -->
+    <div class="flex items-center gap-3 px-5 h-[64px] shrink-0">
+      <div class="leading-none">
+        <div class="font-black text-[15px] tracking-tight">小达智能客服</div>
+        <div class="text-[11px] font-bold text-muted tracking-widest mt-0.5">XIAODA AGENT v2.5</div>
+      </div>
+      <button id="btnMenuClose" class="lg:hidden ml-auto w-8 h-8 grid place-items-center rounded-lg hover:bg-slate-100"><i class="fa-solid fa-xmark text-muted"></i></button>
+    </div>
+
+    <div class="px-4 pb-4">
+      <button id="btnNewChat" class="w-full h-[44px] rounded-[12px] bg-brand-600 hover:bg-brand-700 text-white font-black text-[13.5px] flex items-center justify-center gap-2 shadow-fab transition">
+        <i class="fa-solid fa-plus text-xs"></i> 新建对话
+      </button>
+    </div>
+
+    <nav class="px-3 space-y-1">
+      <a class="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-[#f0f5ff] text-brand-600 font-black text-[13px] border border-[#dbeafe]"><i class="fa-solid fa-comment-dots w-5 text-center text-[14px]"></i> 新对话 <span class="ml-auto w-2 h-2 rounded-full bg-brand-600"></span></a>
+      <a data-soon class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-50 text-muted hover:text-ink text-[13px] font-medium"><i class="fa-regular fa-clock w-5 text-center"></i> 对话历史 <span class="ml-auto text-[11px] bg-slate-100 border border-line px-1.5 py-0.5 rounded-full">12</span></a>
+    </nav>
+
+    <!-- 最近对话 预览（把原右侧的最近对话迁移到左栏底部，弥补去掉右侧栏的信息缺失） -->
+    <div class="mt-6 px-4">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-[11px] font-black tracking-widest text-muted">最近对话</span>
+        <a data-soon class="text-[11px] font-bold text-brand-600 hover:underline">查看更多</a>
+      </div>
+      <div class="space-y-2">
+        <a data-soon class="group flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 border border-transparent hover:border-line transition">
+          <span class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 grid place-items-center shrink-0"><i class="fa-solid fa-satellite-dish text-xs"></i></span>
+          <span class="flex-1 min-w-0"><span class="block text-[12.5px] font-bold truncate">RTK如何设置基站？</span><span class="block text-[11px] text-muted">10:30 · 已解决</span></span>
+        </a>
+        <a data-soon class="group flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 border border-transparent hover:border-line transition">
+          <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 grid place-items-center shrink-0"><i class="fa-solid fa-triangle-exclamation text-xs"></i></span>
+          <span class="flex-1 min-w-0"><span class="block text-[12.5px] font-bold truncate">设备初始化步骤</span><span class="block text-[11px] text-muted">昨天 · 进行中</span></span>
+        </a>
+        <a data-soon class="group flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 border border-transparent hover:border-line transition">
+          <span class="w-8 h-8 rounded-lg bg-violet-50 text-violet-600 grid place-items-center shrink-0"><i class="fa-solid fa-database text-xs"></i></span>
+          <span class="flex-1 min-w-0"><span class="block text-[12.5px] font-bold truncate">数据异常如何处理？</span><span class="block text-[11px] text-muted">昨天</span></span>
+        </a>
+      </div>
+    </div>
+
+    <div class="mt-auto p-4">
+      <div class="flex items-center justify-between px-1 text-[11px] text-muted">
+        <span>© 2026 Xiaoda AI</span><span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> 系统正常</span>
+      </div>
+    </div>
+  </aside>
+
+  <div id="overlayLeft" class="fixed inset-0 bg-black/30 z-30 hidden lg:hidden backdrop-blur-[2px]"></div>
+
+  <!-- MAIN CHAT : 去掉顶部栏与右侧栏后的沉浸式对话流 -->
+  <main class="flex-1 min-w-0 bg-white lg:rounded-[20px] lg:shadow-soft lg:border border-line flex flex-col overflow-hidden relative h-full">
+    <!-- H5 悬浮菜单钮（非顶部栏，悬浮胶囊） -->
+    <button id="btnMenu" class="lg:hidden absolute left-3 top-3 z-20 w-9 h-9 rounded-full bg-white shadow-card border border-line grid place-items-center text-ink">
+      <i class="fa-solid fa-bars text-[14px]"></i>
+    </button>
+    <!-- H5 悬浮标题（极轻量，不算顶部栏） -->
+    <div class="lg:hidden absolute top-3 left-1/2 -translate-x-1/2 z-10 pointer-events-none">
+      <span class="bg-white/90 backdrop-blur border border-line shadow-sm rounded-full px-3.5 py-1.5 text-[12px] font-black flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> 新对话</span>
+    </div>
+
+    <!-- scroll area -->
+    <div id="chatScroll" class="flex-1 overflow-y-auto scrollbar-thin">
+      <div class="max-w-[760px] mx-auto px-4 lg:px-10 py-6 lg:py-10 pt-[56px] lg:pt-10">
+        <!-- Welcome -->
+        <div id="welcomeBlock">
+          <div class="flex">
+            <div class="bubble-assistant bg-white rounded-[16px] px-5 py-4 lg:py-5 flex-1">
+              <div class="font-black text-[15px] lg:text-[16px] leading-tight">您好，欢迎使用小达智能客服！</div>
+              <div class="text-[13px] lg:text-[13.5px] leading-[1.75] text-muted mt-2">我可以帮助您解答问题、查询资料，也可以协助您处理业务。试试点击下方常用建议，或直接输入你的问题。</div>
+              <div class="mt-3 flex flex-wrap gap-1.5">
+                <span class="px-2.5 py-1 rounded-full bg-slate-100 border border-line text-[11px] font-bold">RTK · 厘米级</span>
+                <span class="px-2.5 py-1 rounded-full bg-slate-100 border border-line text-[11px] font-bold">7×24h · 秒级响应</span>
+                <span class="px-2.5 py-1 rounded-full bg-blue-50 border border-blue-100 text-blue-700 text-[11px] font-bold">支持语音输入</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 常用建议 -->
+          <div class="mt-7 lg:mt-8">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-[12px] font-black tracking-widest text-muted">常用建议</span>
+              <button id="btnShuffle" class="text-[12px] font-black text-brand-600 flex items-center gap-1.5 hover:text-brand-700 bg-blue-50 hover:bg-blue-100 border border-blue-100 rounded-full px-3 py-1 transition"><i class="fa-solid fa-rotate text-[11px]"></i> 换一换</button>
+            </div>
+            <div id="suggestGrid" class="grid gap-2.5 lg:gap-3">
+              <!-- injected by JS -->
+            </div>
+          </div>
+
+
+        </div>
+
+        <!-- messages -->
+        <div id="msgList" class="space-y-5 mt-6 hidden"></div>
+
+        <!-- typing indicator -->
+        <div id="typingRow" class="hidden flex mt-5">
+          <div class="bg-white border border-line rounded-2xl px-4 py-3 shadow-sm">
+            <span class="typing inline-flex gap-1 text-ink"><i class="w-1.5 h-1.5 rounded-full bg-slate-400"></i><i class="w-1.5 h-1.5 rounded-full bg-slate-400"></i><i class="w-1.5 h-1.5 rounded-full bg-slate-400"></i></span>
+          </div>
+        </div>
+
+        <!-- quick chips after answer -->
+        <div id="followChips" class="hidden flex flex-wrap gap-2 mt-4"></div>
+
+        <!-- bottom spacer for composer -->
+        <div class="h-4"></div>
+      </div>
+    </div>
+
+    <!-- composer : OpenAI 风格 — 圆角胶囊 + 号上下文 -->
+    <div class="shrink-0 bg-white border-t border-line p-3 lg:px-5 lg:py-4">
+      <div class="max-w-[760px] mx-auto w-full">
+        <!-- 免责声明（对齐参考图） -->
+        <div class="text-center text-[11px] lg:text-[12px] text-slate-400 mb-2.5 tracking-wide">小达也可能会犯错，请核查重要信息。</div>
+        <!-- 已添加的上下文 chips -->
+        <div id="ctxBar" class="hidden flex flex-wrap gap-2 mb-2.5"></div>
+        <!-- 输入胶囊 -->
+        <div class="relative">
+          <!-- + 号面板 -->
+          <div id="plusPanel" class="hidden absolute bottom-[calc(100%+10px)] left-0 w-[300px] lg:w-[360px] bg-white rounded-[16px] shadow-[0_12px_40px_rgba(15,31,58,.16)] border border-line overflow-hidden z-30">
+            <div class="px-3 pt-3 pb-2 flex items-center justify-between">
+              <span class="text-[11px] font-black tracking-widest text-muted">添加上下文</span>
+              <button id="btnPlusClose" class="w-7 h-7 grid place-items-center rounded-full hover:bg-slate-100 text-muted"><i class="fa-solid fa-xmark text-xs"></i></button>
+            </div>
+            <div class="px-2 pb-2 grid grid-cols-1 gap-1">
+              <button data-add="photo" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-50 border border-transparent hover:border-line transition text-left">
+                <span class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 grid place-items-center shrink-0"><i class="fa-regular fa-image text-sm"></i></span>
+                <span class="flex-1"><span class="block text-[13px] font-bold leading-none">添加图片</span><span class="block text-[11px] text-muted mt-1 leading-none">支持 JPG / PNG，自动识别</span></span>
+                <i class="fa-solid fa-chevron-right text-[10px] text-slate-300"></i>
+              </button>
+              <button data-add="file" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-50 border border-transparent hover:border-line transition text-left">
+                <span class="w-9 h-9 rounded-xl bg-violet-50 text-violet-600 grid place-items-center shrink-0"><i class="fa-regular fa-file-lines text-sm"></i></span>
+                <span class="flex-1"><span class="block text-[13px] font-bold leading-none">添加文件</span><span class="block text-[11px] text-muted mt-1 leading-none">PDF / Word / Excel / TXT</span></span>
+                <i class="fa-solid fa-chevron-right text-[10px] text-slate-300"></i>
+              </button>
+              <button data-add="link" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-50 border border-transparent hover:border-line transition text-left">
+                <span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 grid place-items-center shrink-0"><i class="fa-solid fa-link text-sm"></i></span>
+                <span class="flex-1"><span class="block text-[13px] font-bold leading-none">添加链接</span><span class="block text-[11px] text-muted mt-1 leading-none">粘贴 URL 作为上下文</span></span>
+                <i class="fa-solid fa-chevron-right text-[10px] text-slate-300"></i>
+              </button>
+              <button data-add="kb" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-50 border border-transparent hover:border-line transition text-left">
+                <span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 grid place-items-center shrink-0"><i class="fa-solid fa-book-open text-sm"></i></span>
+                <span class="flex-1"><span class="block text-[13px] font-bold leading-none">从知识库选择</span><span class="block text-[11px] text-muted mt-1 leading-none">RTK 手册 / 故障库</span></span>
+                <i class="fa-solid fa-chevron-right text-[10px] text-slate-300"></i>
+              </button>
+            </div>
+            <div class="px-3 py-2.5 bg-slate-50 border-t border-line text-[11px] text-muted leading-4 flex items-center gap-1.5">
+              <i class="fa-solid fa-circle-info text-slate-400"></i> 上下文将随本次对话发送，单次最多 5 个
+            </div>
+            <input id="filePick" type="file" class="hidden" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.jpg,.jpeg,.png,.webp">
+          </div>
+
+          <div class="flex items-end lg:items-center gap-1.5 lg:gap-2 bg-white border border-slate-200 rounded-[28px] lg:rounded-full pl-2 pr-2 py-2 shadow-[0_2px_16px_rgba(15,31,58,.07)] focus-within:border-slate-300 focus-within:shadow-[0_4px_24px_rgba(15,31,58,.10)] transition">
+            <!-- + 号 -->
+            <button id="btnPlus" class="shrink-0 w-9 h-9 rounded-full border border-slate-200 bg-white hover:bg-slate-50 grid place-items-center text-ink transition">
+              <i class="fa-solid fa-plus text-[14px]"></i>
+            </button>
+            <textarea id="ipt" rows="1" placeholder="有问题，随便问" class="flex-1 max-h-[120px] min-h-[24px] bg-transparent outline-none resize-none text-[14px] leading-6 placeholder:text-slate-400 px-2 py-[7px]"></textarea>
+            <!-- 右侧工具 -->
+            <div class="flex items-center gap-1 lg:gap-1.5 shrink-0">
+              <button id="btnMic" class="w-9 h-9 grid place-items-center rounded-full hover:bg-slate-100 text-ink border border-transparent hover:border-line transition">
+                <i class="fa-solid fa-microphone text-[15px]"></i>
+              </button>
+              <button id="btnSend" class="shrink-0 w-9 h-9 lg:w-10 lg:h-10 rounded-full bg-[#0a7cff] hover:bg-[#0066e0] text-white grid place-items-center transition shadow-fab disabled:opacity-40 disabled:cursor-not-allowed">
+                <i id="sendIcon" class="fa-solid fa-arrow-up text-[15px]"></i>
+                <span id="waveIcon" class="hidden flex items-center gap-[2px]">
+                  <span class="w-[2px] h-3 bg-white rounded-full animate-[wave_1s_ease-in-out_infinite]"></span>
+                  <span class="w-[2px] h-4 bg-white rounded-full animate-[wave_1s_ease-in-out_.15s_infinite]"></span>
+                  <span class="w-[2px] h-2.5 bg-white rounded-full animate-[wave_1s_ease-in-out_.3s_infinite]"></span>
+                  <span class="w-[2px] h-3.5 bg-white rounded-full animate-[wave_1s_ease-in-out_.45s_infinite]"></span>
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <style>@keyframes wave{0%,100%{transform:scaleY(.6)}50%{transform:scaleY(1)}}</style>
+  </main>
+</div>
+
+<!-- toast -->
+<div id="toast" class="fixed left-1/2 -translate-x-1/2 bottom-[88px] lg:bottom-6 z-50 hidden">
+  <div class="bg-ink text-white text-[12px] font-medium px-4 py-2.5 rounded-full shadow-xl flex items-center gap-2"><i class="fa-solid fa-circle-info text-sky-300"></i><span id="toastMsg">已切换</span></div>
+</div>
+
+<script>
+const suggestsSets = [
+  [
+    {icon:'fa-circle-question', color:'bg-blue-50 text-blue-600 border-blue-100', title:'小鹏RTK的功能是什么？'},
+    {icon:'fa-circle-check', color:'bg-emerald-50 text-emerald-600 border-emerald-100', title:'RTK设备如何进行初始化？'},
+    {icon:'fa-triangle-exclamation', color:'bg-amber-50 text-amber-500 border-amber-100', title:'设备出现故障怎么办？'}
+  ],
+  [
+    {icon:'fa-satellite-dish', color:'bg-violet-50 text-violet-600 border-violet-100', title:'如何检查 RTK 信号强度？'},
+    {icon:'fa-map-location-dot', color:'bg-sky-50 text-sky-600 border-sky-100', title:'基站与移动站如何配对？'},
+    {icon:'fa-screwdriver-wrench', color:'bg-orange-50 text-orange-600 border-orange-100', title:'固件升级失败如何回滚？'}
+  ],
+  [
+    {icon:'fa-database', color:'bg-teal-50 text-teal-600 border-teal-100', title:'测量数据如何导出与共享？'},
+    {icon:'fa-shield-halved', color:'bg-slate-100 text-slate-600 border-slate-200', title:'账号权限如何分配更安全？'},
+    {icon:'fa-headset', color:'bg-pink-50 text-pink-600 border-pink-100', title:'如何一键转人工客服？'}
+  ]
+];
+let suggestIdx=0;
+const grid=document.getElementById('suggestGrid');
+function renderSuggests(){
+  const set=suggestsSets[suggestIdx];
+  grid.innerHTML=set.map(s=>`
+    <button data-suggest="${s.title}" class="suggest-card w-full text-left flex items-center gap-3 bg-white border border-line rounded-[14px] lg:rounded-[14px] px-4 py-4 shadow-sm">
+      <span class="w-9 h-9 rounded-full border grid place-items-center shrink-0 text-[13px] ${s.color}"><i class="fa-solid ${s.icon}"></i></span>
+      <span class="flex-1 text-[13.5px] font-bold leading-none truncate">${s.title}</span>
+      <span class="w-7 h-7 rounded-full bg-slate-50 border border-line grid place-items-center text-slate-400"><i class="fa-solid fa-chevron-right text-[10px]"></i></span>
+    </button>
+  `).join('');
+  grid.querySelectorAll('[data-suggest]').forEach(b=> b.addEventListener('click',()=> handleUserText(b.dataset.suggest)));
+}
+document.getElementById('btnShuffle').addEventListener('click',()=>{
+  suggestIdx=(suggestIdx+1)%suggestsSets.length;
+  renderSuggests();
+  showToast('已为你换一批建议');
+});
+renderSuggests();
+
+// drawer logic (仅保留左栏)
+const leftDrawer=document.getElementById('leftDrawer'), overlayLeft=document.getElementById('overlayLeft');
+function openLeft(){leftDrawer.classList.add('open');overlayLeft.classList.remove('hidden')}
+function closeLeft(){leftDrawer.classList.remove('open');overlayLeft.classList.add('hidden')}
+document.getElementById('btnMenu').addEventListener('click',openLeft);
+document.getElementById('btnMenuClose').addEventListener('click',closeLeft);
+overlayLeft.addEventListener('click',closeLeft);
+
+// chat logic
+const ipt=document.getElementById('ipt'), btnSend=document.getElementById('btnSend'), btnMic=document.getElementById('btnMic');
+const chatScroll=document.getElementById('chatScroll'), msgList=document.getElementById('msgList'), welcomeBlock=document.getElementById('welcomeBlock');
+const typingRow=document.getElementById('typingRow'), followChips=document.getElementById('followChips');
+const btnPlus=document.getElementById('btnPlus'), plusPanel=document.getElementById('plusPanel'), btnPlusClose=document.getElementById('btnPlusClose');
+const ctxBar=document.getElementById('ctxBar'), filePick=document.getElementById('filePick');
+let sending=false;
+let ctxItems=[];
+
+function autoResize(){
+  ipt.style.height='auto';
+  ipt.style.height=Math.min(ipt.scrollHeight,120)+'px';
+  // 切换发送/语音图标
+  const hasText = ipt.value.trim().length>0 || ctxItems.length>0;
+  const sendIcon=document.getElementById('sendIcon'), waveIcon=document.getElementById('waveIcon');
+  if(hasText){ sendIcon.classList.remove('hidden'); waveIcon.classList.add('hidden'); btnSend.classList.remove('bg-[#0a7cff]'); btnSend.classList.add('bg-ink','hover:bg-black'); }
+  else { sendIcon.classList.add('hidden'); waveIcon.classList.remove('hidden'); btnSend.classList.add('bg-[#0a7cff]'); btnSend.classList.remove('bg-ink','hover:bg-black'); }
+}
+ipt.addEventListener('input',autoResize);
+ipt.addEventListener('keydown',e=>{
+  if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); trySend(); }
+});
+btnSend.addEventListener('click',()=>{
+  if(ipt.value.trim() || ctxItems.length) trySend();
+  else showToast('按住说话 · 语音输入');
+});
+btnMic.addEventListener('click',()=> showToast('按住说话 · 语音输入开发中'));
+
+// + 号面板
+function openPlus(){ plusPanel.classList.remove('hidden'); }
+function closePlus(){ plusPanel.classList.add('hidden'); }
+btnPlus.addEventListener('click',(e)=>{ e.stopPropagation(); plusPanel.classList.contains('hidden') ? openPlus() : closePlus(); });
+btnPlusClose.addEventListener('click',closePlus);
+document.addEventListener('click',(e)=>{
+  if(!plusPanel.contains(e.target) && e.target!==btnPlus) closePlus();
+});
+
+// 上下文逻辑
+function renderCtx(){
+  if(!ctxItems.length){ ctxBar.classList.add('hidden'); ctxBar.innerHTML=''; autoResize(); return; }
+  ctxBar.classList.remove('hidden');
+  ctxBar.innerHTML = ctxItems.map((c,i)=>`
+    <span class="inline-flex items-center gap-1.5 pl-2 pr-1 py-1 rounded-full bg-[#f0f5ff] border border-[#dbeafe] text-[12px] font-bold text-ink">
+      <i class="${c.icon} text-[11px] text-brand-600"></i> ${escapeHtml(c.name)}
+      <button data-rm="${i}" class="w-5 h-5 grid place-items-center rounded-full hover:bg-white text-muted hover:text-ink"><i class="fa-solid fa-xmark text-[10px]"></i></button>
+    </span>
+  `).join('') + (ctxItems.length<5?`<span class="text-[11px] text-muted self-center">${ctxItems.length}/5</span>`:'');
+  ctxBar.querySelectorAll('[data-rm]').forEach(b=> b.addEventListener('click',()=>{ ctxItems.splice(+b.dataset.rm,1); renderCtx(); }));
+  autoResize();
+}
+function addCtx(name,icon){
+  if(ctxItems.length>=5){ showToast('最多添加 5 个上下文'); return; }
+  ctxItems.push({name, icon}); renderCtx(); closePlus(); showToast('已添加：'+name);
+}
+document.querySelectorAll('[data-add]').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const k=btn.dataset.add;
+    if(k==='photo' || k==='file') filePick.click();
+    else if(k==='link'){
+      const url=prompt('粘贴链接 URL');
+      if(url) addCtx(url.slice(0,22)+(url.length>22?'…':''),'fa-solid fa-link');
+    } else if(k==='kb'){
+      addCtx('RTK 故障排查手册.pdf','fa-solid fa-book-open');
+    }
+  });
+});
+filePick.addEventListener('change',()=>{
+  const files=[...filePick.files].slice(0,5-ctxItems.length);
+  files.forEach(f=> addCtx(f.name.slice(0,18),'fa-regular fa-file-lines'));
+  filePick.value='';
+});
+
+function trySend(){
+  const t=ipt.value.trim();
+  if((!t && !ctxItems.length) || sending) return;
+  const payload = ctxItems.length ? `【上下文:${ctxItems.map(c=>c.name).join('、')}】 ` + t : t;
+  handleUserText(payload, t);
+  ipt.value=''; ctxItems=[]; renderCtx(); autoResize();
+}
+function handleUserText(payload, displayText){
+  const text = displayText!==undefined ? displayText : payload;
+  // 用户气泡：若有上下文，先展示上下文条
+  msgList.classList.remove('hidden');
+  if(ctxItems.length){ /* 已在 trySend 清空前捕获？此处 ctxItems 已空，所以用 payload 解析 */ }
+  appendUser(text, payload!==text ? payload : null);
+  closeLeft();
+  sending=true;
+  typingRow.classList.remove('hidden');
+  followChips.classList.add('hidden');
+  scrollToBottom();
+  setTimeout(()=> {
+    typingRow.classList.add('hidden');
+    const ans = genAnswer(payload);
+    appendBot(ans.html, ans.chips);
+    sending=false;
+    scrollToBottom();
+  }, 850 + Math.random()*500);
+}
+
+function appendUser(displayText, payload){
+  const hasCtx = payload && payload!==displayText;
+  const ctxHtml = hasCtx ? `<div class="flex flex-wrap gap-1 mb-2 justify-end">${payload.match(/【上下文:(.*?)】/)?.[1].split('、').map(n=>`<span class="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-white/20 border border-white/30 text-[11px] font-bold">${escapeHtml(n)}</span>`).join('')||''}</div>` : '';
+  const row=document.createElement('div');
+  row.className='flex justify-end';
+  row.innerHTML=`
+    <div class="max-w-[78%] lg:max-w-[68%]">
+      ${hasCtx ? `<div class="flex justify-end mb-1.5">${ctxHtml}</div>` : ``}
+      <div class="bg-brand-600 text-white rounded-[18px] rounded-br-[6px] px-4 py-3 text-[13.5px] leading-[1.6] shadow-sm whitespace-pre-wrap break-words">${escapeHtml(displayText)}</div>
+    </div>
+  `;
+  msgList.appendChild(row);
+  scrollToBottom();
+}
+
+function appendBot(html,chips){
+  const wrap=document.createElement('div');
+  wrap.className='flex';
+  wrap.innerHTML=`
+    <div class="flex-1 min-w-0 space-y-3">
+      <div class="bg-white border border-line rounded-[16px] px-4 py-4 shadow-sm text-[13.5px] leading-[1.75] text-[#1e2a44]">${html}</div>
+      <div class="flex items-center gap-2 text-[11px] text-muted">
+        <button class="px-2.5 py-1.5 rounded-full bg-white border border-line hover:bg-slate-50 flex items-center gap-1.5"><i class="fa-regular fa-thumbs-up"></i> 有帮助</button>
+        <button class="px-2.5 py-1.5 rounded-full bg-white border border-line hover:bg-slate-50 flex items-center gap-1.5"><i class="fa-regular fa-thumbs-down"></i> 没帮助</button>
+        <button class="px-2.5 py-1.5 rounded-full bg-white border border-line hover:bg-slate-50 flex items-center gap-1"><i class="fa-regular fa-copy"></i> 复制</button>
+        <span class="ml-auto hidden sm:inline">小达 · 刚刚</span>
+      </div>
+    </div>
+  `;
+  msgList.appendChild(wrap);
+  if(chips && chips.length){
+    followChips.innerHTML=chips.map(c=> `<button data-chip="${c}" class="px-3.5 py-2 rounded-full bg-white border border-line text-[12.5px] font-bold hover:border-brand-200 hover:text-brand-700 hover:bg-blue-50 transition">${c}</button>`).join('');
+    followChips.classList.remove('hidden');
+    followChips.querySelectorAll('[data-chip]').forEach(b=> b.addEventListener('click',()=> handleUserText(b.dataset.chip)));
+  }
+  wrap.querySelectorAll('button').forEach(btn=>{
+    if(btn.textContent.includes('复制')) btn.addEventListener('click',()=> { navigator.clipboard.writeText(wrap.innerText); showToast('已复制到剪贴板'); });
+    if(btn.textContent.includes('有帮助')) btn.addEventListener('click',()=> showToast('感谢你的反馈'));
+    if(btn.textContent.includes('没帮助')) btn.addEventListener('click',()=> showToast('已记录，会持续优化'));
+  });
+}
+
+function genAnswer(q){
+  if(q.includes('RTK') && q.includes('功能')){
+    return {
+      html:`
+        <div class="font-black text-[14px] mb-2">小鹏 RTK 核心能力一览</div>
+        <ul class="space-y-2">
+          <li class="flex gap-2"><span class="w-6 h-6 rounded-full bg-blue-50 text-blue-600 grid place-items-center shrink-0 text-[11px]"><i class="fa-solid fa-satellite-dish"></i></span><span><b>厘米级定位</b>：多频多模 RTK，固定解 < 10 秒，精度 ±1cm</span></li>
+          <li class="flex gap-2"><span class="w-6 h-6 rounded-full bg-emerald-50 text-emerald-600 grid place-items-center shrink-0 text-[11px]"><i class="fa-solid fa-wifi"></i></span><span><b>多链路通信</b>：4G / 电台 / NTRIP 自适应，断点续传</span></li>
+          <li class="flex gap-2"><span class="w-6 h-6 rounded-full bg-violet-50 text-violet-600 grid place-items-center shrink-0 text-[11px]"><i class="fa-solid fa-map"></i></span><span><b>作业闭环</b>：基站-流动站-云端数据自动同步，支持 CAD 放样</span></li>
+        </ul>
+        <div class="mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-[12.5px] leading-5"><i class="fa-solid fa-lightbulb text-amber-500 mr-1"></i> 小技巧：首次使用建议在开阔地完成初始化，避免高楼遮挡。</div>
+      `,
+      chips:['RTK设备如何进行初始化？','如何检查信号强度？','基站如何配对？']
+    }
+  }
+  if(q.includes('初始化')){
+    return {
+      html:`
+        <div class="font-black text-[14px] mb-2">RTK 设备初始化 4 步完成</div>
+        <ol class="space-y-2.5">
+          <li class="flex gap-3"><span class="w-6 h-6 rounded-full bg-ink text-white grid place-items-center text-[11px] font-black shrink-0">1</span><span><b>架设基站</b>：三脚架整平 → 输入已知点坐标 → 启动电台/网络差分</span></li>
+          <li class="flex gap-3"><span class="w-6 h-6 rounded-full bg-ink text-white grid place-items-center text-[11px] font-black shrink-0">2</span><span><b>流动站开机</b>：连接蓝牙/Wi-Fi → 选择与基站一致的频点与协议</span></li>
+          <li class="flex gap-3"><span class="w-6 h-6 rounded-full bg-ink text-white grid place-items-center text-[11px] font-black shrink-0">3</span><span><b>等待固定解</b>：状态灯 <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold">FIX</span> 常亮即完成，约 15-30 秒</span></li>
+          <li class="flex gap-3"><span class="w-6 h-6 rounded-full bg-ink text-white grid place-items-center text-[11px] font-black shrink-0">4</span><span><b>校验精度</b>：在已知点实测对比，误差 &lt; 2cm 再作业</span></li>
+        </ol>
+        <div class="grid grid-cols-2 gap-2 mt-3">
+          <a class="rounded-xl border border-line p-3 hover:bg-slate-50 flex items-center gap-2"><i class="fa-regular fa-file-pdf text-red-500"></i><span class="text-[12px] font-bold">初始化手册 PDF</span></a>
+          <a class="rounded-xl border border-line p-3 hover:bg-slate-50 flex items-center gap-2"><i class="fa-solid fa-video text-brand-600"></i><span class="text-[12px] font-bold">3 分钟视频</span></a>
+        </div>
+      `,
+      chips:['设备出现故障怎么办？','基站与移动站如何配对？','数据如何导出？']
+    }
+  }
+  if(q.includes('故障') || q.includes('怎么办')){
+    return {
+      html:`
+        <div class="font-black text-[14px] mb-2 flex items-center gap-2"><span class="w-7 h-7 rounded-lg bg-amber-100 text-amber-600 grid place-items-center"><i class="fa-solid fa-triangle-exclamation text-xs"></i></span> 故障自检清单</div>
+        <div class="grid gap-2">
+          <div class="rounded-xl border border-line p-3 bg-white"><div class="text-[12px] font-black">① 无固定解 / 浮点</div><div class="text-[12px] text-muted mt-1">检查天空遮挡、基站坐标是否正确、电台频点是否一致。尝试重启差分服务。</div></div>
+          <div class="rounded-xl border border-line p-3 bg-white"><div class="text-[12px] font-black">② 数据链断开</div><div class="text-[12px] text-muted mt-1">切换 NTRIP / 4G，检查 SIM 卡流量与 APN 设置。</div></div>
+          <div class="rounded-xl border border-line p-3 bg-white"><div class="text-[12px] font-black">③ 精度跳变大</div><div class="text-[12px] text-muted mt-1">多路径干扰，远离金属屋顶/高压线，重新对中整平。</div></div>
+        </div>
+        <button onclick="showToast('已为你创建工单 #A10293')" class="mt-3 w-full h-10 rounded-xl bg-ink text-white font-bold text-[13px] hover:bg-black">一键提交工单 · 转人工诊断</button>
+      `,
+      chips:['如何检查信号强度？','固件升级失败怎么办？','转人工客服']
+    }
+  }
+  return {
+    html:`
+      <div class="font-bold">已收到：<span class="text-brand-600">"${escapeHtml(q)}"</span></div>
+      <div class="mt-2 text-muted">小达正在基于知识库为你整理答案。以下是通用处理建议：</div>
+      <ul class="list-disc pl-5 mt-2 space-y-1 text-[13px]">
+        <li>先确认设备固件为最新版本（设置 → 关于 → 检查更新）</li>
+        <li>提供设备 SN 与现场照片，可更快定位问题</li>
+        <li>需要我帮你查询相关文档或直接转人工吗？</li>
+      </ul>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <span class="px-2.5 py-1 rounded-full bg-slate-100 border border-line text-[11px] font-bold"># RTK</span>
+        <span class="px-2.5 py-1 rounded-full bg-slate-100 border border-line text-[11px] font-bold"># 快速排查</span>
+      </div>
+    `,
+    chips:['小鹏RTK的功能是什么？','RTK设备如何进行初始化？','设备出现故障怎么办？']
+  }
+}
+
+function escapeHtml(s){ return s.replace(/[&<>"']/g,m=> ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+function scrollToBottom(){ requestAnimationFrame(()=> chatScroll.scrollTo({top:chatScroll.scrollHeight, behavior:'smooth'})); }
+let toastTimer=null;
+function showToast(msg){
+  const t=document.getElementById('toast'), m=document.getElementById('toastMsg');
+  m.textContent=msg; t.classList.remove('hidden');
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=> t.classList.add('hidden'),2200);
+}
+document.getElementById('btnNewChat').addEventListener('click',()=>{
+  msgList.innerHTML=''; msgList.classList.add('hidden');
+  followChips.classList.add('hidden');
+  ipt.value=''; autoResize();
+  suggestIdx=0; renderSuggests();
+  welcomeBlock.scrollIntoView({behavior:'smooth',block:'start'});
+  showToast('已新建对话');
+  closeLeft();
+});
+document.querySelectorAll('[data-soon]').forEach(el=> el.addEventListener('click',()=> showToast('功能开发中，敬请期待')));
+autoResize();
+scrollToBottom();
+window.showToast=showToast;
+</script>
+</body>
+</html>

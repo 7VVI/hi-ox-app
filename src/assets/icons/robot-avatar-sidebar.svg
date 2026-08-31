@@ -1,0 +1,47 @@
+<svg viewBox="0 0 256 256">
+  <defs>
+    <filter id="sbBotGlow">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <radialGradient id="sbBotBodyGrad">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="70%" stop-color="#dff6ff"/>
+      <stop offset="100%" stop-color="#9ed8ff"/>
+    </radialGradient>
+    <linearGradient id="sbBotRingGrad" x1="0%" y1="0%" x2="100%">
+      <stop offset="0%" stop-color="#00e5ff"/>
+      <stop offset="50%" stop-color="#4f8cff"/>
+      <stop offset="100%" stop-color="#ff4fd8"/>
+    </linearGradient>
+    <linearGradient id="sbBotEyeGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#55f6ff"/>
+      <stop offset="100%" stop-color="#00b7ff"/>
+    </linearGradient>
+  </defs>
+  <g>
+    <animateTransform attributeName="transform" type="translate" values="0 0;0 -6;0 0" dur="3s" repeatCount="indefinite"/>
+    <g filter="url(#sbBotGlow)">
+      <circle cx="128" cy="128" r="92" fill="none" stroke="url(#sbBotRingGrad)" stroke-width="5" stroke-linecap="round" stroke-dasharray="420 160">
+        <animateTransform attributeName="transform" type="rotate" from="0 128 128" to="360 128 128" dur="12s" repeatCount="indefinite"/>
+      </circle>
+    </g>
+    <circle cx="128" cy="128" r="78" fill="url(#sbBotBodyGrad)" stroke="#cbeeff" stroke-width="2"/>
+    <rect x="36" y="102" width="22" height="52" rx="11" fill="#64d8ff" opacity="0.9"/>
+    <rect x="198" y="102" width="22" height="52" rx="11" fill="#64d8ff" opacity="0.9"/>
+    <rect x="60" y="82" width="136" height="92" rx="46" fill="#071126"/>
+    <path d="M75 95 C105 75,160 75,185 95" fill="none" stroke="#ffffff" stroke-width="3" opacity="0.25"/>
+    <rect x="96" y="106" width="14" height="36" rx="7" fill="url(#sbBotEyeGrad)" filter="url(#sbBotGlow)">
+      <animate attributeName="opacity" values="1;0.5;1" dur="2s" repeatCount="indefinite"/>
+    </rect>
+    <rect x="146" y="106" width="14" height="36" rx="7" fill="url(#sbBotEyeGrad)" filter="url(#sbBotGlow)">
+      <animate attributeName="opacity" values="1;0.5;1" dur="2s" repeatCount="indefinite"/>
+    </rect>
+    <ellipse cx="128" cy="185" rx="55" ry="12" fill="#3de6ff" opacity="0.45">
+      <animate attributeName="opacity" values="0.2;0.6;0.2" dur="2s" repeatCount="indefinite"/>
+    </ellipse>
+  </g>
+</svg>

@@ -1,0 +1,310 @@
+:root {
+  /* 主色 */
+  --primary: #3268ff;
+
+  /* 辅助色 */
+  --success: #34a853;
+  --warning: #f9ab00;
+  --danger: #dc2626;
+  --purple: #7c3aed;
+
+  /* 预设卡片图标色 */
+  --icon-blue-bg: rgb(66 133 244 / 12%);
+  --icon-green-bg: rgb(52 168 83 / 12%);
+  --icon-orange-bg: rgb(249 171 0 / 12%);
+
+  /* 背景色 */
+  --bg-page: #d0d0d0;
+  --bg-chat: #fff;
+  --bg-chat-dark: #f5f5f7;
+  --bg-white: #fff;
+  --bg-user-bubble: #06f;
+  --bg-ai-bubble: transparent;
+  --bg-input: #f5f5f7;
+  --bg-sidebar: #fff;
+  --bg-preset-card: #f8f8f8;
+
+  /* 文字色 */
+  --text-primary: #1c1917;
+  --text-secondary: #555;
+  --text-hint: #bbb;
+  --text-white: #fff;
+
+  /* 边框 */
+  --border-light: #eee;
+  --border-normal: #e0e0e0;
+
+  /* 圆角 */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 62px;
+  --radius-full: 9999px;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-page);
+  color: var(--text-primary);
+  font-size: 16px;
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#app {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+/* 滚动条美化 */
+::-webkit-scrollbar {
+  width: 3px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: rgb(0 0 0 / 6%);
+}
+
+/* ===== Markdown 样式（与 hi-sense-web 一致） ===== */
+.markdown-body {
+  color: #1a1a1a;
+  font-size: 14px;
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  line-height: 1.75;
+  word-break: break-word;
+}
+
+.markdown-body strong {
+  color: #06f;
+  font-weight: 600;
+}
+
+.markdown-body p {
+  margin-bottom: 8px;
+  line-height: 1.75;
+}
+
+.markdown-body p:last-child {
+  margin-bottom: 0;
+}
+
+.markdown-body code {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #f5f5f7;
+  font-size: 12px;
+  font-family: 'SF Mono', 'Fira Code', Consolas, monospace;
+}
+
+.markdown-body pre {
+  margin: 8px 0;
+  padding: 12px 16px;
+  overflow-x: auto;
+  border-radius: 8px;
+  background: #1e1e2e;
+  color: #cdd6f4;
+}
+
+.markdown-body pre code {
+  padding: 0;
+  background: none;
+  color: inherit;
+}
+
+.markdown-body ul,
+.markdown-body ol {
+  margin-bottom: 4px;
+  padding-left: 20px;
+}
+
+.markdown-body li {
+  margin-bottom: 4px;
+}
+
+.markdown-body blockquote {
+  margin: 8px 0;
+  padding-left: 12px;
+  color: var(--text-secondary);
+  border-left: 3px solid var(--primary);
+}
+
+.markdown-body table {
+  width: 100%;
+  margin: 8px 0;
+  font-size: 12.5px;
+  border-collapse: collapse;
+}
+
+.markdown-body th,
+.markdown-body td {
+  padding: 6px 10px;
+  border: 1px solid var(--border-light);
+  text-align: left;
+}
+
+.markdown-body th {
+  background: var(--bg-chat-dark);
+  font-weight: 600;
+}
+
+.markdown-body a {
+  color: var(--primary);
+}
+
+.markdown-body img {
+  max-width: 100%;
+  border-radius: var(--radius-sm);
+}
+
+/* ===== 打字机光标 ===== */
+@keyframes blink {
+  0%,
+  50% {
+    opacity: 1;
+  }
+
+  51%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.typing-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  background: var(--primary);
+  vertical-align: text-bottom;
+  animation: blink 1s infinite;
+}
+
+/* ===== 富媒体占位符标签（【产品:P102】） ===== */
+.ph-tag {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: var(--radius-full);
+  background: rgb(50 104 255 / 8%);
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  user-select: none;
+}
+
+/* ===== 动画 ===== */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes msgIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes blink-cursor {
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ===== 三点加载动画 ===== */
+.typing-dots {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.typing-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #b8bfc9;
+  animation: typing 1s infinite;
+}
+
+.typing-dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.typing-dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes typing {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+
+  30% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+/* toast */
+.app-toast {
+  position: fixed;
+  bottom: 88px;
+  left: 50%;
+  z-index: 2000;
+  transform: translateX(-50%);
+}
+
+.app-toast .toast-pill {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 16px;
+  border-radius: var(--radius-full);
+  background: var(--text-primary);
+  color: var(--text-white);
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+}
