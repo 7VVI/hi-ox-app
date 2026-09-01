@@ -1,6 +1,6 @@
 import { reactive } from 'vue'
 import { chatApi, conversationApi } from '@/api'
-import type { AgentFrame, ChatMessage, SendMessageRequest } from '@/types'
+import type { AgentFrame, ChatMessage, QueuedMessage, SendMessageRequest } from '@/types'
 import { showToast } from '@/utils/toast'
 
 /**
@@ -107,6 +107,8 @@ export function useStreamChat() {
     currentSessionId: '',
     isStreaming: false,
     messages: [] as ChatMessage[],
+    /** 等待发送的队列：当前回合结束后自动依次发出 */
+    queue: [] as QueuedMessage[],
   })
 
   /** 本地会话 id → 后端对话 id（惰性创建，重启后旧会话自动开新后端对话） */
@@ -119,12 +121,15 @@ export function useStreamChat() {
     return state.sessions.find(s => s.id === state.currentSessionId)?.title || '新对话'
   }
 
+  /**
+   * 新建对话：只回到空的新对话界面，不立即登记会话。
+   * 会话簿仅在真正发出第一条消息（send → ensureNewSession）时才新增条目。
+   */
   function newChat(): void {
+    abort()
     flushCurrent()
-    const id = 's_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
-    state.sessions.unshift({ id, title: '新对话', updatedAt: Date.now() })
-    saveSessions(state.sessions)
-    state.currentSessionId = id
+    state.queue = []
+    state.currentSessionId = ''
     state.messages = []
   }
 
@@ -143,11 +148,14 @@ export function useStreamChat() {
     backendBySession.delete(sessionId)
     if (state.currentSessionId === sessionId) {
       abort()
+      state.queue = []
       if (state.sessions.length > 0) {
         state.currentSessionId = state.sessions[0]!.id
         state.messages = loadMessages(state.currentSessionId)
       } else {
-        newChat()
+        // 删掉最后一个会话：回到空的新对话界面，不自动新建
+        state.currentSessionId = ''
+        state.messages = []
       }
     }
   }
@@ -170,7 +178,7 @@ export function useStreamChat() {
     }
   }
 
-  // ---------- 会话发送 ----------
+  // ---------- 会话发送（含队列） ----------
 
   async function ensureBackend(sessionId: string): Promise<string> {
     const cached = backendBySession.get(sessionId)
@@ -180,13 +188,45 @@ export function useStreamChat() {
     return bid
   }
 
+  /**
+   * 发送入口：正在流式回复时入队；空闲时立即发送。
+   * 上一条结束后自动发送队列中的下一条（FIFO）。
+   */
+  /** 懒创建会话：空的新对话界面发出第一条消息时才登记到会话簿 */
+  function ensureNewSession(): string {
+    if (state.currentSessionId) return state.currentSessionId
+    const id = 's_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
+    state.sessions.unshift({ id, title: '新对话', updatedAt: Date.now() })
+    saveSessions(state.sessions)
+    state.currentSessionId = id
+    return id
+  }
+
   async function send(message: SendMessageRequest, previewText?: string): Promise<void> {
-    if (state.isStreaming) return
-    if (!state.currentSessionId) {
-      showToast('请先新建对话')
+    if (state.isStreaming) {
+      state.queue.push({
+        id: 'q_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+        kind: message.kind,
+        text: message.text,
+        imageAssetIds: message.imageAssetIds,
+        audioAssetId: message.audioAssetId,
+        clarifyOptionId: message.clarifyOptionId,
+        previewText: previewText ?? message.text ?? '🎤 [语音提问]',
+      })
+      showToast('已加入发送队列')
       return
     }
+    ensureNewSession()
+    await dispatch(message, previewText)
+  }
 
+  /** 移除队列中的一条（用户删除待发消息） */
+  function removeQueued(queuedId: string): void {
+    state.queue = state.queue.filter(m => m.id !== queuedId)
+  }
+
+  /** 实际发送一条并处理收尾；结束后自动出队下一条 */
+  async function dispatch(message: SendMessageRequest, previewText?: string): Promise<void> {
     let bid: string
     try {
       bid = await ensureBackend(state.currentSessionId)
@@ -222,6 +262,11 @@ export function useStreamChat() {
     } finally {
       abortController = null
       state.isStreaming = false
+      // 上一条结束 → 自动发队列下一条
+      if (state.queue.length > 0) {
+        const next = state.queue.shift()!
+        void dispatch(next, next.previewText)
+      }
     }
   }
 
@@ -294,11 +339,9 @@ export function useStreamChat() {
     state.isStreaming = false
   }
 
-  /** 启动时：无会话则建一个 */
+  /** 启动时恢复最近会话；无历史会话则停留在空的新对话界面（发首条消息时才登记） */
   function ensureSession(): void {
-    if (state.sessions.length === 0) {
-      newChat()
-    } else {
+    if (state.sessions.length > 0) {
       state.currentSessionId = state.sessions[0]!.id
       state.messages = loadMessages(state.currentSessionId)
     }
@@ -332,6 +375,7 @@ export function useStreamChat() {
     state,
     send,
     abort,
+    removeQueued,
     newChat,
     selectSession,
     deleteSession,

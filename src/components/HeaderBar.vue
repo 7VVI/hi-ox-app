@@ -7,23 +7,19 @@ defineProps<{
 
 const emit = defineEmits<{
   toggleSidebar: []
-  newChat: []
 }>()
 </script>
 
 <template>
-  <!-- 移动端顶栏；桌面端隐藏（桌面为侧栏常驻布局） -->
   <div class="header-bar">
-    <button class="icon-btn" @click="emit('toggleSidebar')">
+    <!-- H5：菜单按钮；桌面隐藏（占位保持标题绝对居中） -->
+    <button class="icon-btn menu-btn" @click="emit('toggleSidebar')">
       <SvgIcon name="hamburger" :width="18" :height="18" color="#464555" />
     </button>
+
     <div class="header-title">
-      <span class="title-main">小鸥</span>
       <span class="title-sub">{{ subtitle }}</span>
     </div>
-    <button class="icon-btn" @click="emit('newChat')">
-      <SvgIcon name="edit" :width="18" :height="18" color="#464555" />
-    </button>
   </div>
 </template>
 
@@ -40,22 +36,17 @@ const emit = defineEmits<{
 
 .header-title {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  line-height: 1.2;
-}
-
-.title-main {
-  color: var(--text-primary);
-  font-size: 15px;
-  font-weight: 700;
+  flex: 1;
+  justify-content: center;
+  min-width: 0;
 }
 
 .title-sub {
-  max-width: 180px;
+  max-width: 220px;
   overflow: hidden;
-  color: var(--text-hint);
-  font-size: 10.5px;
+  color: var(--text-primary);
+  font-size: 14.5px;
+  font-weight: 700;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -75,9 +66,23 @@ const emit = defineEmits<{
   background: var(--bg-chat-dark);
 }
 
+/* ===== 桌面（≥1024）：全宽顶栏，标题居中，无品牌、无右侧入口 ===== */
 @media (width >= 1024px) {
   .header-bar {
+    height: 56px;
+    padding: 0 20px;
+    border-bottom: 1px solid var(--border-normal);
+  }
+
+  /* 桌面无需菜单/占位（无右侧按钮），标题在整条顶栏内绝对居中 */
+  .menu-btn {
     display: none;
+  }
+
+  .title-sub {
+    max-width: 480px;
+    font-size: 15px;
+    font-weight: 700;
   }
 }
 </style>

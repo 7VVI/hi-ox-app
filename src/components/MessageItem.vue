@@ -156,8 +156,8 @@ function plainText(): string {
   margin-bottom: 12px;
   padding: 12px 16px;
   border-radius: var(--radius-sm);
-  background: var(--primary);
-  color: #fff;
+  background: #f3f3f3;
+  color: var(--text-primary);
   font-size: 14px;
   line-height: 1.5;
   white-space: pre-wrap;
@@ -361,6 +361,18 @@ function plainText(): string {
 @media (width >= 1024px) {
   .msg-bubble {
     max-width: 68%;
+    padding: 14px 18px;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  .ai-content {
+    margin: 6px 0 10px;
+    font-size: 15px;
+  }
+
+  .ai-column {
+    margin-bottom: 16px;
   }
 }
 </style>

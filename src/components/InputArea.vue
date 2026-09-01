@@ -1,18 +1,27 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 import SvgIcon from '@/components/SvgIcon.vue'
 import { assetApi } from '@/api'
+import type { QueuedMessage } from '@/types'
 import { showToast } from '@/utils/toast'
+
+interface StagedAsset {
+  assetId: string
+  name: string
+  kind: 'image'
+}
 
 const props = defineProps<{
   isStreaming: boolean
   canAbort?: boolean
+  queue: QueuedMessage[]
 }>()
 
 const emit = defineEmits<{
-  send: [text: string]
+  send: [text: string, imageAssetIds?: string[]]
   sendAudio: [assetId: string]
   abort: []
+  removeQueued: [queuedId: string]
 }>()
 
 const inputText = ref('')
@@ -20,6 +29,130 @@ const isComposing = ref(false)
 
 /** voice | keyboard —— 与 hi-sense 一致的底栏双模式 */
 const chatKbMode = ref(true)
+
+const hasText = () => inputText.value.trim().length > 0
+
+/**
+ * 右侧主按钮状态机：
+ * - 有输入（或上传中）→ 发送（即使正在流式，点击即入队）
+ * - 无输入且正在流式 → 暂停（中断当前回答）
+ * - 无输入且空闲 → 麦克风（切语音）
+ * - 转写中 → 加载圈
+ */
+const mainBtnState = computed<'send' | 'pause' | 'mic' | 'busy'>(() => {
+  if (hasText() || uploading.value) return 'send'
+  if (props.isStreaming) return 'pause'
+  if (recordingState.value === 'transcribing') return 'busy'
+  return 'mic'
+})
+
+function onMainBtnClick(): void {
+  switch (mainBtnState.value) {
+    case 'send':
+      handleSend()
+      break
+    case 'pause':
+      emit('abort')
+      break
+    case 'mic':
+      switchToVoice()
+      break
+    default:
+      break
+  }
+}
+
+/* ================= 左侧＋号：添加上下文（图片/文件） ================= */
+const plusOpen = ref(false)
+const staged = ref<StagedAsset[]>([])
+const uploading = ref(false)
+const fileInputRef = ref<HTMLInputElement | null>(null)
+let fileAccept: string = 'image/png,image/jpeg,image/webp'
+
+function togglePlus(e: MouseEvent): void {
+  e.stopPropagation()
+  plusOpen.value = !plusOpen.value
+}
+
+function pickImages(): void {
+  fileAccept = 'image/png,image/jpeg,image/webp'
+  fileInputRef.value?.click()
+  plusOpen.value = false
+}
+
+function pickFiles(): void {
+  fileAccept = '.pdf,.doc,.docx,.xls,.xlsx,.txt,.md,.jpg,.jpeg,.png,.webp'
+  fileInputRef.value?.click()
+  plusOpen.value = false
+}
+
+async function onFilesChange(e: Event): Promise<void> {
+  const input = e.target as HTMLInputElement
+  const files = [...(input.files || [])].slice(0, 5 - staged.value.length)
+  input.value = ''
+  for (const f of files) {
+    if (/^image\/(png|jpe?g|webp)$/.test(f.type)) {
+      uploading.value = true
+      try {
+        const info = await assetApi.upload(f)
+        staged.value.push({ assetId: info.assetId, name: f.name.slice(0, 16), kind: 'image' })
+        showToast(`已添加：${f.name}`)
+      } catch (err) {
+        showToast((err as Error)?.message || '图片上传失败')
+      } finally {
+        uploading.value = false
+      }
+    } else {
+      // 后端对话暂不支持文件消息，引导走知识库上传通道
+      showToast(`「${f.name}」暂不支持直接发送，请用知识库上传（/admin/kb/documents）`)
+    }
+  }
+  if (staged.value.length >= 5) {
+    showToast('最多添加 5 个附件')
+  }
+}
+
+function removeStaged(i: number): void {
+  staged.value.splice(i, 1)
+}
+
+/** 切换语音模式并立即开始按住说话 */
+function switchToVoice(): void {
+  chatKbMode.value = false
+  void onVoicePress()
+}
+
+// 点击面板外关闭
+function onDocClick(e: MouseEvent): void {
+  const target = e.target as HTMLElement
+  if (!target.closest('.plus-panel') && !target.closest('#btnPlusEl')) {
+    plusOpen.value = false
+  }
+}
+document.addEventListener('click', onDocClick)
+onUnmounted(() => document.removeEventListener('click', onDocClick))
+
+/* ================= 发送 ================= */
+function handleEnter(e: KeyboardEvent): void {
+  if (e.isComposing || isComposing.value) return
+  if (!e.shiftKey) {
+    e.preventDefault()
+    handleSend()
+  }
+}
+
+function handleSend(): void {
+  const text = inputText.value.trim()
+  // 流式中允许发送：hook 会视状态入队或立即发送
+  if ((!text && staged.value.length === 0) || uploading.value) return
+  const images = staged.value.filter(s => s.kind === 'image')
+  inputText.value = ''
+  const ids = images.map(s => s.assetId)
+  staged.value = []
+  emit('send', text, ids.length > 0 ? ids : undefined)
+}
+
+/* ================= 语音：按住说话 → ogg/opus 上传转写 ================= */
 
 /** idle / requesting / recording / transcribing */
 const recordingState = ref<'idle' | 'requesting' | 'recording' | 'transcribing'>('idle')
@@ -30,32 +163,13 @@ let recorderStream: MediaStream | null = null
 let waveTimer: ReturnType<typeof setInterval> | null = null
 let heldTooShort = false
 
-const hasText = () => inputText.value.trim().length > 0
-
-function handleEnter(e: KeyboardEvent) {
-  if (e.isComposing || isComposing.value) return
-  if (!e.shiftKey) {
-    e.preventDefault()
-    handleSend()
-  }
-}
-
-function handleSend() {
-  const text = inputText.value.trim()
-  if (!text || props.isStreaming) return
-  inputText.value = ''
-  emit('send', text)
-}
-
-/* ================= 语音：按住说话 → ogg/opus 上传转写 ================= */
-
-function animateWave() {
+function animateWave(): void {
   waveTimer = setInterval(() => {
     waveformHeights.value = waveformHeights.value.map(() => 4 + Math.random() * 32)
   }, 100)
 }
 
-async function startRecording() {
+async function startRecording(): Promise<void> {
   if (props.isStreaming) return
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
     showToast('当前浏览器不支持语音输入')
@@ -88,7 +202,7 @@ async function startRecording() {
         showToast('说话时间太短')
         return
       }
-      submitAudio(blob, ext)
+      void submitAudio(blob, ext)
     }
     mediaRecorder.start()
     recordingState.value = 'recording'
@@ -99,7 +213,7 @@ async function startRecording() {
   }
 }
 
-async function submitAudio(blob: Blob, ext: string) {
+async function submitAudio(blob: Blob, ext: string): Promise<void> {
   recordingState.value = 'transcribing'
   try {
     const file = new File([blob], `voice-${Date.now()}.${ext}`, { type: blob.type })
@@ -112,18 +226,17 @@ async function submitAudio(blob: Blob, ext: string) {
   }
 }
 
-function stopRecording(cancel = false) {
+function stopRecording(cancel = false): void {
   heldTooShort = cancel
-  mediaRecorder?.state === 'recording' && mediaRecorder.stop()
+  if (mediaRecorder?.state === 'recording') mediaRecorder.stop()
 }
 
-/* 按住说话（兼容鼠标与触摸） */
-function onVoicePress() {
+function onVoicePress(): void {
   heldTooShort = false
-  startRecording()
+  void startRecording()
 }
 
-function onVoiceRelease() {
+function onVoiceRelease(): void {
   if (recordingState.value === 'recording') {
     stopRecording(false)
   } else if (recordingState.value === 'requesting') {
@@ -160,35 +273,101 @@ function onVoiceRelease() {
     </div>
 
     <div class="input-wrap">
+<!-- 待发送队列 chips（上一条回复结束后自动发出） -->
+        <div v-if="queue.length" class="ctx-bar queue-bar">
+          <span class="queue-label">待发送</span>
+          <span v-for="(m, i) in queue" :key="m.id" class="ctx-chip queue-chip">
+            <span class="queue-idx">{{ i + 1 }}</span>
+            {{ m.previewText.slice(0, 14) }}{{ m.previewText.length > 14 ? '…' : '' }}
+            <button class="ctx-rm" :title="'删除：' + m.previewText" @click="emit('removeQueued', m.id)">
+              <SvgIcon name="close" :width="10" :height="10" color="#999" />
+            </button>
+          </span>
+        </div>
+
+        <!-- 已添加的附件 chips -->
+        <div v-if="staged.length" class="ctx-bar">
+        <span
+          v-for="(c, i) in staged"
+          :key="c.assetId"
+          class="ctx-chip"
+        >
+          <SvgIcon name="image" :width="12" :height="12" color="#3268ff" />
+          {{ c.name }}
+          <button class="ctx-rm" @click="removeStaged(i)">
+            <SvgIcon name="close" :width="10" :height="10" color="#999" />
+          </button>
+        </span>
+        <span class="ctx-count">{{ staged.length }}/5</span>
+      </div>
+
+      <!-- 输入行 -->
       <div class="input-row">
-        <!-- 键盘模式 -->
+        <!-- 左侧 ＋号（键盘模式） -->
+        <button
+          id="btnPlusEl"
+          v-if="chatKbMode"
+          class="plus-btn"
+          title="添加上下文"
+          @click="togglePlus"
+        >
+          <SvgIcon name="plus" :width="16" :height="16" color="#464555" />
+        </button>
+
+        <!-- ＋号弹出面板 -->
+        <div v-if="plusOpen" class="plus-panel" @click.stop>
+          <button class="plus-item" @click="pickImages">
+            <span class="plus-icon blue">
+              <SvgIcon name="image" :width="16" :height="16" color="#4285f4" />
+            </span>
+            <span class="plus-item-text">
+              <span class="plus-item-title">添加图片</span>
+              <span class="plus-item-sub">支持 JPG / PNG / WebP，自动识别</span>
+            </span>
+            <span class="plus-arrow">›</span>
+          </button>
+          <button class="plus-item" @click="pickFiles">
+            <span class="plus-icon violet">
+              <SvgIcon name="file" :width="16" :height="16" color="#7c3aed" />
+            </span>
+            <span class="plus-item-text">
+              <span class="plus-item-title">添加文件</span>
+              <span class="plus-item-sub">PDF / Word / TXT，其他格式走知识库</span>
+            </span>
+            <span class="plus-arrow">›</span>
+          </button>
+        </div>
+
+        <!-- 键盘模式：输入框（流式期间也可输入，发送即入队） -->
         <template v-if="chatKbMode">
           <input
             v-model="inputText"
             class="input-field"
             placeholder="问我任何问题..."
-            :disabled="isStreaming"
             @keydown.enter="handleEnter"
             @compositionstart="isComposing = true"
             @compositionend="isComposing = false"
           />
-          <button v-if="hasText()" class="send-btn icon-button" @click="handleSend">
-            <SvgIcon name="send" :width="22" :height="22" color="currentColor" />
-          </button>
+          <!-- 主按钮状态机：发送 / 暂停 / 麦克风 / 转写中 -->
           <button
-            v-else-if="recordingState !== 'transcribing'"
-            class="mic-btn icon-button"
-            @click="
-              () => {
-                chatKbMode = false
-                onVoicePress()
-              }
-            "
+            class="icon-button"
+            :class="mainBtnState === 'pause' ? 'abort-btn' : mainBtnState === 'send' ? 'send-btn' : ''"
+            :disabled="mainBtnState === 'busy'"
+            :title="mainBtnState === 'pause' ? '暂停' : mainBtnState === 'send' ? '发送' : '语音提问'"
+            @click="onMainBtnClick"
           >
-            <SvgIcon name="mic" :width="22" :height="22" color="currentColor" />
-          </button>
-          <button v-else class="send-btn icon-button" disabled>
-            <SvgIcon name="loading-circle" :width="20" :height="20" color="currentColor" />
+            <template v-if="mainBtnState === 'send'">
+              <SvgIcon name="send" :width="22" :height="22" color="currentColor" />
+            </template>
+            <template v-else-if="mainBtnState === 'pause'">
+              <div class="dot-inner" />
+            </template>
+            <template v-else-if="mainBtnState === 'busy'">
+              <SvgIcon name="loading-circle" :width="20" :height="20" color="currentColor" />
+            </template>
+            <template v-else>
+              <SvgIcon name="mic" :width="22" :height="22" color="currentColor" />
+            </template>
           </button>
         </template>
 
@@ -223,15 +402,15 @@ function onVoiceRelease() {
           </button>
         </template>
 
-        <!-- 中断按钮 -->
-        <button
-          v-if="isStreaming"
-          class="send-btn icon-button abort-btn"
-          :disabled="!canAbort"
-          @click="emit('abort')"
-        >
-          <div class="dot-inner" />
-        </button>
+        <!-- 文件选择器（＋号面板复用） -->
+        <input
+          ref="fileInputRef"
+          type="file"
+          class="hidden-input"
+          multiple
+          :accept="fileAccept"
+          @change="onFilesChange"
+        />
       </div>
       <div class="input-tip">内容由AI生成，仅供参考</div>
     </div>
@@ -312,12 +491,82 @@ function onVoiceRelease() {
 }
 
 .input-wrap {
+  position: relative;
   padding: 10px 12px 6px;
 }
 
+/* 附件 chips */
+.ctx-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+/* 待发送队列 */
+.queue-bar {
+  padding: 6px 8px;
+  border: 1px dashed rgb(50 104 255 / 30%);
+  border-radius: var(--radius-sm);
+  background: rgb(50 104 255 / 4%);
+}
+
+.queue-label {
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.queue-idx {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.ctx-chip {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 4px 6px 4px 10px;
+  border: 1px solid rgb(50 104 255 / 20%);
+  border-radius: var(--radius-full);
+  background: rgb(50 104 255 / 6%);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ctx-rm {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ctx-rm:hover {
+  background: rgb(0 0 0 / 6%);
+}
+
+.ctx-count {
+  color: var(--text-hint);
+  font-size: 11px;
+}
+
+/* 输入行 */
 .input-row {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   align-items: center;
   padding: 4px 6px;
   border: 1px solid var(--border-light);
@@ -330,10 +579,106 @@ function onVoiceRelease() {
   border-color: var(--primary);
 }
 
+/* 左侧＋号 */
+.plus-btn {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #464555;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.plus-btn:hover {
+  background: rgb(0 0 0 / 6%);
+}
+
+/* ＋号弹出面板 */
+.plus-panel {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 6px;
+  z-index: 30;
+  width: 300px;
+  overflow: hidden;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  background: #fff;
+  box-shadow: 0 12px 40px rgb(15 31 58 / 16%);
+}
+
+.plus-item {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 12px 14px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s;
+}
+
+.plus-item:hover {
+  background: var(--bg-chat-dark);
+}
+
+.plus-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+}
+
+.plus-icon.blue {
+  background: var(--icon-blue-bg);
+}
+
+.plus-icon.violet {
+  background: rgb(124 58 237 / 10%);
+}
+
+.plus-item-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.plus-item-title {
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.plus-item-sub {
+  color: var(--text-hint);
+  font-size: 11px;
+}
+
+.plus-arrow {
+  color: var(--text-hint);
+  font-size: 16px;
+}
+
+.hidden-input {
+  display: none;
+}
+
 .input-field {
   flex: 1;
-  height: 38px;
-  padding: 0 12px;
+  height: 36px;
+  padding: 0 10px;
   border: none;
   background: transparent;
   color: var(--text-primary);
@@ -356,16 +701,25 @@ function onVoiceRelease() {
   transition: background 0.15s;
 }
 
-.icon-button:hover {
-  background: rgb(0 0 0 / 5%);
-}
-
+/* 发送/暂停按钮：同款蓝色（暂停=方形暂停符号） */
 .send-btn {
   background: var(--primary);
   color: #fff;
 }
 
-.send-btn:disabled {
+.abort-btn {
+  background: var(--primary) !important;
+  color: #fff;
+}
+
+.abort-btn .dot-inner {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: #fff;
+}
+
+.icon-button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
@@ -400,22 +754,37 @@ function onVoiceRelease() {
   opacity: 0.6;
 }
 
-/* 中断按钮 */
-.abort-btn .dot-inner {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: #fff;
-}
-
-.abort-btn {
-  background: var(--danger) !important;
-}
-
 .input-tip {
   margin-top: 5px;
   color: var(--text-hint);
   font-size: 11px;
   text-align: center;
+}
+
+/* 桌面全屏布局：输入区放大 */
+@media (width >= 1024px) {
+  .input-wrap {
+    padding: 14px 16px 10px;
+  }
+
+  .input-row {
+    padding: 6px 10px;
+  }
+
+  .input-field {
+    height: 44px;
+    padding: 0 14px;
+    font-size: 15px;
+  }
+
+  .plus-btn,
+  .icon-button {
+    width: 42px;
+    height: 42px;
+  }
+
+  .input-tip {
+    font-size: 12px;
+  }
 }
 </style>

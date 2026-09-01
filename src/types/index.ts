@@ -87,3 +87,15 @@ export interface AssetInfo {
   contentType: string
   bytes: number
 }
+
+/** 排队等待发送的消息（当前回合结束后自动发出） */
+export interface QueuedMessage {
+  id: string
+  kind: 'TEXT' | 'IMAGE' | 'AUDIO' | 'CLARIFY_ANSWER'
+  text?: string
+  imageAssetIds?: string[]
+  audioAssetId?: string
+  clarifyOptionId?: string
+  /** 队列 chip 展示文案 */
+  previewText: string
+}

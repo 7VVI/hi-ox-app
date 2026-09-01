@@ -459,17 +459,18 @@ function formatTime(ts: number): string {
   color: #fff;
 }
 
-/* ===== 桌面（≥1024）：常驻静态面板 ===== */
+/* ===== 桌面（≥1024）：全高平板侧栏（全屏布局，无圆角卡片） ===== */
 @media (width >= 1024px) {
   .sidebar-panel {
     position: static;
     flex-shrink: 0;
-    width: 260px;
+    width: 280px;
     height: 100%;
-    border: 1px solid var(--border-light);
-    border-radius: 20px;
+    border: none;
+    border-right: 1px solid var(--border-light);
+    border-radius: 0;
     background: #fff;
-    box-shadow: 0 8px 32px rgb(15 31 58 / 6%);
+    box-shadow: none;
     transform: none;
   }
 

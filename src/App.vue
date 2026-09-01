@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import HeaderBar from '@/components/HeaderBar.vue'
 import Sidebar from '@/components/Sidebar.vue'
 import MessageList from '@/components/MessageList.vue'
 import InputArea from '@/components/InputArea.vue'
 import Toast from '@/components/Toast.vue'
+import SvgIcon from '@/components/SvgIcon.vue'
 import { useStreamChat } from '@/hooks/useStreamChat'
-import { useAutoScroll } from '@/hooks/useAutoScroll'
 import { feedbackApi } from '@/api'
 import type { ChatMessage } from '@/types'
 import { showToast } from '@/utils/toast'
@@ -22,56 +22,45 @@ const {
   currentTitle,
   currentBackendId,
   regenerateFrom,
+  removeQueued,
 } = useStreamChat()
-const { containerRef, onScroll, scrollToBottom } = useAutoScroll()
 
 const sidebarVisible = ref(false)
 
 onMounted(() => {
-  containerRef.value?.addEventListener('scroll', onScroll, { passive: true })
   ensureSession()
-  scrollToBottom()
 })
 
 function handleNewChat(): void {
   newChat()
   sidebarVisible.value = false
-  showToast('已新建对话')
-  scrollToBottom(true)
 }
 
 function handleSelectSession(sessionId: string): void {
   selectSession(sessionId)
   sidebarVisible.value = false
-  scrollToBottom(true)
 }
 
 function handleDeleteSession(sessionId: string): void {
   deleteSession(sessionId)
-  scrollToBottom(true)
 }
 
 const currentSubtitle = computed(() => currentTitle())
 
-// 新消息/流式内容变化时跟随滚动
-watch(
-  () => state.messages.map(m => m.text.length).reduce((a, b) => a + b, 0) + state.messages.length,
-  () => scrollToBottom()
-)
-
-async function handleSend(text: string): Promise<void> {
-  await send({ kind: 'TEXT', text })
-  scrollToBottom()
+async function handleSend(text: string, imageAssetIds?: string[]): Promise<void> {
+  await send(
+    imageAssetIds && imageAssetIds.length > 0
+      ? { kind: 'IMAGE', text, imageAssetIds }
+      : { kind: 'TEXT', text }
+  )
 }
 
 async function handleSendAudio(assetId: string): Promise<void> {
   await send({ kind: 'AUDIO', audioAssetId: assetId }, '🎤 [语音提问]')
-  scrollToBottom()
 }
 
 async function handleClarify(optionId: string): Promise<void> {
   await send({ kind: 'CLARIFY_ANSWER', clarifyOptionId: optionId }, '已选择选项')
-  scrollToBottom()
 }
 
 function handleFeedback(rating: 'good' | 'bad', _msg: ChatMessage): void {
@@ -142,28 +131,50 @@ onUnmounted(() => {
       <HeaderBar
         :subtitle="currentSubtitle"
         @toggle-sidebar="sidebarVisible = !sidebarVisible"
-        @new-chat="handleNewChat"
       />
 
-      <div ref="containerRef">
+      <!-- 空态：问候语（无卡片）直接置于输入框上方，整体居中 -->
+      <div v-if="!state.messages.length" class="empty-layout">
+        <div class="empty-center">
+          <div class="empty-composer">
+            <div class="welcome-row">
+              <SvgIcon name="robot-avatar-ml" :width="64" :height="64" />
+              <p class="welcome-text">您好，欢迎使用海鸥测绘智能客服。请问有什么可以帮您？</p>
+            </div>
+
+            <InputArea
+              :is-streaming="state.isStreaming"
+              :can-abort="state.isStreaming"
+              :queue="state.queue"
+              @send="handleSend"
+              @send-audio="handleSendAudio"
+              @abort="abort"
+              @remove-queued="removeQueued"
+            />
+          </div>
+        </div>
+      </div>
+
+      <template v-else>
         <MessageList
           :messages="state.messages"
           :is-streaming="state.isStreaming"
-          @quick-send="handleSend"
           @clarify="handleClarify"
           @feedback="handleFeedback"
           @copy="handleCopy"
           @regenerate="regenerateFrom"
         />
-      </div>
 
-      <InputArea
-        :is-streaming="state.isStreaming"
-        :can-abort="state.isStreaming"
-        @send="handleSend"
-        @send-audio="handleSendAudio"
-        @abort="abort"
-      />
+        <InputArea
+          :is-streaming="state.isStreaming"
+          :can-abort="state.isStreaming"
+          :queue="state.queue"
+          @send="handleSend"
+          @send-audio="handleSendAudio"
+          @abort="abort"
+          @remove-queued="removeQueued"
+        />
+      </template>
     </div>
 
     <Toast />
@@ -196,45 +207,81 @@ onUnmounted(() => {
   transform: translateX(280px);
 }
 
-/* 滚动容器包裹消息区 */
-.main-content > div:not(.chat-bottom-section):not(.header-bar) {
+/* ===== 空态布局：问候语（无卡片）置于输入框上方，输入框居中 ===== */
+.empty-layout {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
+  padding: 24px 16px 16px;
 }
 
-/* ===== 桌面（≥1024）：保留双栏布局，视觉令牌为 hi-sense 体系 ===== */
+.empty-center {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  align-items: center;
+  min-height: 0;
+}
+
+.empty-composer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: min(560px, 100%);
+  margin-top: -96px; /* 抵消问候语占位，让输入框贴近屏幕正中 */
+}
+
+.welcome-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.welcome-text {
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: left;
+}
+
+.empty-composer :deep(.chat-bottom-section) {
+  width: 100%;
+  border-top: none;
+}
+
+/* ===== 桌面（≥1024）：全屏布局（无边距、无圆角卡片），顶栏 + 全高侧栏 + 主区放大 ===== */
 @media (width >= 1024px) {
   .app-shell {
-    gap: 16px;
-    max-width: 1440px;
-    padding: 16px;
-    background: var(--bg-page);
+    max-width: none;
+    padding: 0;
+    background: var(--bg-chat);
   }
 
   .main-content {
     position: relative;
     overflow: hidden;
-    border: 1px solid var(--border-light);
-    border-radius: 20px;
+    border: none;
+    border-left: 1px solid var(--border-light);
+    border-radius: 0;
     background: var(--bg-chat);
-    box-shadow: 0 8px 32px rgb(15 31 58 / 6%);
+    box-shadow: none;
   }
 
   .main-content :deep(.chat-area) {
-    padding: 24px 40px;
+    padding: 32px 48px 24px;
   }
 
   .main-content :deep(.chat-area > *) {
-    max-width: 760px;
+    max-width: 860px;
     margin-left: auto;
     margin-right: auto;
     width: 100%;
   }
 
   .main-content :deep(.input-wrap) {
-    max-width: 784px;
+    max-width: 928px;
     margin: 0 auto;
     width: 100%;
   }
