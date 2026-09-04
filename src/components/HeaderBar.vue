@@ -12,7 +12,7 @@ const emit = defineEmits<{
 
 <template>
   <div class="header-bar">
-    <!-- H5：菜单按钮；桌面隐藏（占位保持标题绝对居中） -->
+    <!-- 菜单按钮：H5 展开抽屉；桌面折叠/展开左侧菜单 -->
     <button class="icon-btn menu-btn" @click="emit('toggleSidebar')">
       <SvgIcon name="hamburger" :width="18" :height="18" color="#464555" />
     </button>
@@ -20,6 +20,9 @@ const emit = defineEmits<{
     <div class="header-title">
       <span class="title-sub">{{ subtitle }}</span>
     </div>
+
+    <!-- 桌面端与左侧按钮等宽，保证标题在整条顶栏内绝对居中且不遮挡按钮 -->
+    <span class="header-spacer" aria-hidden="true"></span>
   </div>
 </template>
 
@@ -66,17 +69,29 @@ const emit = defineEmits<{
   background: var(--bg-chat-dark);
 }
 
+/* 桌面端用于平衡左侧按钮的等宽占位（移动端不显示，保持现状） */
+.header-spacer {
+  display: none;
+}
+
 /* ===== 桌面（≥1024）：全宽顶栏，标题居中，无品牌、无右侧入口 ===== */
 @media (width >= 1024px) {
   .header-bar {
     height: 56px;
-    padding: 0 20px;
+    padding: 0 14px;
     border-bottom: 1px solid var(--border-normal);
   }
 
-  /* 桌面无需菜单/占位（无右侧按钮），标题在整条顶栏内绝对居中 */
+  /* 桌面端保留左侧按钮：折叠/展开左侧菜单 */
   .menu-btn {
-    display: none;
+    display: grid;
+  }
+
+  /* 右侧等宽占位，与左侧按钮对称，标题在剩余空间内居中且不遮挡按钮 */
+  .header-spacer {
+    display: block;
+    flex-shrink: 0;
+    width: 36px;
   }
 
   .title-sub {

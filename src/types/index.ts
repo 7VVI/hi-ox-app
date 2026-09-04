@@ -5,6 +5,8 @@ export interface Attachment {
   /** 稳定业务引用，如 product:P102 / doc:D55 */
   assetRef: string
   url: string
+  /** 推送时的文本偏移：渲染按此位置插入卡片，保持后端响应顺序 */
+  at?: number
   meta: {
     detailUrl?: string
     specs?: Record<string, string>

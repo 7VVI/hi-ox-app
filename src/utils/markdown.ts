@@ -23,10 +23,12 @@ const ALLOWED_TAGS = [
 
 /**
  * 模型回复 Markdown → 安全 HTML（DOMPurify 白名单消毒，可放心 v-html）。
+ * 后端回复中的水平分割线（--- / *** / ___）仅是内容分段记号，前端不渲染，直接剔除。
  */
 export function renderMarkdown(text: string): string {
   if (!text) return ''
-  const raw = marked.parse(text, { async: false }) as string
+  const stripped = text.replace(/^[ \t]*([-*_])[ \t]*(?:\1[ \t]*){2,}$/gm, '')
+  const raw = marked.parse(stripped, { async: false }) as string
   return DOMPurify.sanitize(raw, {
     ALLOWED_TAGS,
     ALLOWED_ATTR: ['href', 'src', 'alt', 'title'],

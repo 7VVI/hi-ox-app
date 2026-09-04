@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { renderMarkdown } from '@/utils/markdown'
-import type { ChatMessage } from '@/types'
+import type { Attachment, ChatMessage } from '@/types'
 import ProductCard from '@/components/ProductCard.vue'
 import DocCard from '@/components/DocCard.vue'
 import ClarifyCard from '@/components/ClarifyCard.vue'
@@ -28,16 +28,105 @@ const TOOL_LABEL: Record<string, string> = {
   create_ticket: '建工单',
 }
 
-const mdHtml = computed(() => {
-  if (!props.message.text) return ''
-  let html = renderMarkdown(props.message.text)
-  // 富媒体占位符【产品:P102】→ 标签（卡片由 attachment 事件独立渲染）
+/**
+ * 豆包式状态卡：仅工具执行中显示「正在X」。
+ * 工具一结束即由下方常驻汇总行接管（与最终显示效果一致，无卡片背景）。
+ */
+const activeTool = computed<string | null>(() => {
+  if (!props.message.isStreaming) return null
+  const events = props.message.tools
+  const last = events[events.length - 1]
+  return last && last.state === 'started' ? TOOL_LABEL[last.tool] || last.tool : null
+})
+
+/** 已结束的工具调用（供汇总展开明细） */
+const finishedTools = computed(() => props.message.tools.filter(t => t.state !== 'started'))
+
+/** 汇总文案：去重后的工具名，如「联网搜索 · 知识检索 · 产品目录」 */
+const toolSummary = computed(() => {
+  const seen: string[] = []
+  for (const t of props.message.tools) {
+    const label = TOOL_LABEL[t.tool] || t.tool
+    if (!seen.includes(label)) seen.push(label)
+  }
+  return seen.join(' · ')
+})
+
+const summaryExpanded = ref(false)
+
+/** 工具已结束但结果文本还没开始输出：汇总行尾显示加载点，文本开始后变为 › */
+const summaryLoading = computed(() => props.message.isStreaming && !props.message.text)
+
+/** 有序内容块：按附件推送位置切分文本，保持后端响应顺序（文字→卡片→文字…） */
+interface ContentBlock {
+  kind: 'text' | 'cards'
+  text: string
+  items: Attachment[]
+}
+
+const contentBlocks = computed<ContentBlock[]>(() => {
+  const text = props.message.text
+  const blocks: ContentBlock[] = []
+  const atts = props.message.attachments
+    .map((a, i) => ({ a, at: a.at ?? Number.MAX_SAFE_INTEGER, i }))
+    .sort((x, y) => x.at - y.at || x.i - y.i)
+  let cursor = 0
+  for (const { a, at } of atts) {
+    const pos = Math.min(at, text.length)
+    if (pos > cursor) blocks.push({ kind: 'text', text: text.slice(cursor, pos), items: [] })
+    const last = blocks[blocks.length - 1]
+    // 同一位置推送的多张卡片合入同组（保持产品卡横排）
+    if (last && last.kind === 'cards') last.items.push(a)
+    else blocks.push({ kind: 'cards', text: '', items: [a] })
+    cursor = Math.max(cursor, pos)
+  }
+  if (cursor < text.length || blocks.length === 0) {
+    blocks.push({ kind: 'text', text: text.slice(cursor), items: [] })
+  }
+  return blocks
+})
+
+const lastTextIdx = computed(() => {
+  let idx = -1
+  contentBlocks.value.forEach((b, i) => {
+    if (b.kind === 'text' && b.text) idx = i
+  })
+  return idx
+})
+
+function renderSegment(seg: string, isLastText: boolean): string {
+  let html = renderMarkdown(seg)
+  // 富媒体占位符【产品:P102】→ 标签（卡片由 attachment 事件按位置独立渲染）
   html = html.replace(/【[^】]*】/g, (m: string) => `<span class="ph-tag">${m}</span>`)
-  if (props.message.isStreaming) {
-    html += '<span class="typing-cursor"></span>'
+  if (props.message.isStreaming && isLastText) {
+    html = appendCursor(html)
   }
   return html
-})
+}
+
+/** 光标插进最后一个块级元素内部、紧跟文字（吞掉尾随 <br>），避免光标独占下一行 */
+function appendCursor(html: string): string {
+  const CURSOR = '<span class="typing-cursor"></span>'
+  const blockTail = html.match(/((?:<br\s*\/?>)*)(\s*)(<\/(?:p|li|h[1-6]|blockquote|td|pre)>)\s*$/)
+  if (blockTail && blockTail.index != null) {
+    const at = blockTail.index
+    return html.slice(0, at) + CURSOR + html.slice(at)
+  }
+  // 列表/表格收尾：光标要进到最后一个单元格内部（放外面会被浏览器另起一行）
+  if (/<\/(ul|ol)>\s*$/.test(html)) {
+    const li = html.lastIndexOf('</li>')
+    if (li >= 0) {
+      return html.slice(0, li) + CURSOR + html.slice(li)
+    }
+  }
+  if (/<\/table>\s*$/.test(html)) {
+    const td = html.lastIndexOf('</td>')
+    if (td >= 0) {
+      return html.slice(0, td) + CURSOR + html.slice(td)
+    }
+  }
+  return html + CURSOR
+}
 
 function plainText(): string {
   const m = props.message
@@ -54,15 +143,6 @@ function plainText(): string {
 
   <!-- AI 消息 -->
   <div v-else class="ai-column msg-animate">
-    <!-- 工具链 chips -->
-    <div v-if="message.tools.length" class="tool-chips">
-      <span v-for="(t, i) in message.tools" :key="i" class="tool-chip" :class="{ fail: t.state === 'failed' }">
-        {{ TOOL_LABEL[t.tool] || t.tool }}
-        <template v-if="t.state === 'started'">…</template>
-        <template v-else-if="t.durationMs != null">· {{ t.durationMs }}ms</template>
-      </span>
-    </div>
-
     <!-- 等待首包：三点 -->
     <div v-if="message.toolStatus === 'waiting' && !message.text" class="loading-content">
       <div class="loading-dots">
@@ -72,45 +152,49 @@ function plainText(): string {
       </div>
     </div>
 
-    <!-- 工具执行中：正在检索 -->
-    <div v-else-if="message.toolStatus === 'searching' && !message.text" class="loading-content searching">
-      <span class="searching-text">正在检索</span>
-      <div class="searching-dots">
-        <span /><span /><span />
+    <!-- 工具调用状态卡：仅进行中显示「正在X」，结束即切换为常驻汇总行 -->
+    <div v-else-if="activeTool" class="tool-status">
+      <span class="tool-status-text">正在{{ activeTool }}</span>
+      <span class="tool-status-dots"><span /><span /><span /></span>
+    </div>
+
+    <!-- 工具调用汇总（豆包式常驻小字，点击展开每次调用耗时）；
+     文本未开始输出时尾部为加载点，文本开始后变为 › -->
+    <div
+      v-if="!activeTool && message.tools.length"
+      class="tool-summary"
+      @click="summaryExpanded = !summaryExpanded"
+    >
+      <span>{{ toolSummary }}</span>
+      <span v-if="summaryLoading" class="tool-status-dots"><span /><span /><span /></span>
+      <span v-else class="tool-summary-arrow" :class="{ open: summaryExpanded }">›</span>
+    </div>
+    <div v-if="summaryExpanded && finishedTools.length" class="tool-detail">
+      <div v-for="(t, i) in finishedTools" :key="i" class="tool-detail-item">
+        {{ TOOL_LABEL[t.tool] || t.tool }}<template v-if="t.durationMs != null"> · {{ t.durationMs }}ms</template><template v-else-if="t.state === 'failed'"> · 失败</template>
       </div>
     </div>
 
-    <!-- 正文 -->
-    <div v-if="message.text" class="ai-content markdown-body" v-html="mdHtml" />
-
-    <!-- 富媒体卡片 -->
-    <div v-if="message.attachments.length" class="cards-block">
-      <div v-if="message.attachments.some(a => a.kind === 'PRODUCT_CARD')" class="cards-row">
-        <ProductCard
-          v-for="a in message.attachments.filter(a => a.kind === 'PRODUCT_CARD')"
-          :key="a.assetRef"
-          :item="a"
-        />
+    <!-- 正文 + 富媒体卡片：按后端响应顺序交错渲染 -->
+    <template v-for="(b, bi) in contentBlocks" :key="bi">
+      <div
+        v-if="b.kind === 'text' && b.text"
+        class="ai-content markdown-body"
+        v-html="renderSegment(b.text, bi === lastTextIdx)"
+      />
+      <div v-else-if="b.kind === 'cards' && b.items.length" class="cards-block">
+        <div v-if="b.items.some(a => a.kind === 'PRODUCT_CARD')" class="cards-row">
+          <ProductCard
+            v-for="a in b.items.filter(a => a.kind === 'PRODUCT_CARD')"
+            :key="a.assetRef"
+            :item="a"
+          />
+        </div>
+        <div v-if="b.items.some(a => a.kind === 'DOCUMENT')" class="doc-list">
+          <DocCard v-for="a in b.items.filter(a => a.kind === 'DOCUMENT')" :key="a.assetRef" :item="a" />
+        </div>
       </div>
-      <div v-if="message.attachments.some(a => a.kind === 'DOCUMENT')" class="doc-list">
-        <DocCard
-          v-for="a in message.attachments.filter(a => a.kind === 'DOCUMENT')"
-          :key="a.assetRef"
-          :item="a"
-        />
-      </div>
-    </div>
-
-    <!-- 引用溯源 -->
-    <details v-if="message.citations?.length" class="cite-block">
-      <summary>📚 知识来源（{{ message.citations.length }}）</summary>
-      <ol>
-        <li v-for="r in message.citations" :key="r.refIndex">
-          《{{ r.title }}》<span v-if="r.page"> 第{{ r.page }}页</span>
-          <blockquote v-if="r.snippet">{{ r.snippet }}</blockquote>
-        </li>
-      </ol>
-    </details>
+    </template>
 
     <!-- 澄清 -->
     <ClarifyCard
@@ -173,30 +257,82 @@ function plainText(): string {
 }
 
 .ai-content {
-  margin: 4px 0 8px;
+  margin: 0 0 8px;
 }
 
-.tool-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 6px;
+/* 工具调用状态：与结束后的汇总行同款灰色小字（无卡片底、无蓝色加粗） */
+.tool-status {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  margin: 2px 0 8px;
+  color: #999;
+  font-size: 12px;
+  font-weight: 400;
 }
 
-.tool-chip {
-  padding: 3px 10px;
-  border: 1px solid var(--border-light);
-  border-radius: var(--radius-full);
-  background: #fff;
+.tool-status-text {
+  white-space: nowrap;
+}
+
+.tool-status-dots {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.tool-status-dots span {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #999;
+  animation: typing 1s infinite;
+}
+
+.tool-status-dots span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.tool-status-dots span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+/* 工具调用汇总：回答上方常驻小字，点击展开明细 */
+.tool-summary {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  margin: 2px 0 8px;
+  color: #999;
+  font-size: 12px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.tool-summary:hover {
   color: var(--text-secondary);
-  font-size: 11px;
-  font-weight: 600;
 }
 
-.tool-chip.fail {
-  border-color: rgb(220 38 38 / 30%);
-  background: rgb(220 38 38 / 6%);
-  color: var(--danger);
+.tool-summary-arrow {
+  display: inline-block;
+  font-size: 14px;
+  line-height: 1;
+  transition: transform 0.15s;
+}
+
+.tool-summary-arrow.open {
+  transform: rotate(90deg);
+}
+
+.tool-detail {
+  margin: 0 0 8px;
+  padding: 4px 10px;
+  border-left: 2px solid var(--border-normal);
+}
+
+.tool-detail-item {
+  color: var(--text-hint);
+  font-size: 11.5px;
+  line-height: 1.9;
 }
 
 /* 等待/检索状态 */
@@ -228,32 +364,6 @@ function plainText(): string {
   animation-delay: 0.4s;
 }
 
-.searching-text {
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-
-.searching-dots {
-  display: inline-flex;
-  gap: 3px;
-}
-
-.searching-dots span {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--primary);
-  animation: typing 1s infinite;
-}
-
-.searching-dots span:nth-child(2) {
-  animation-delay: 0.15s;
-}
-
-.searching-dots span:nth-child(3) {
-  animation-delay: 0.3s;
-}
-
 /* 卡片与引用 */
 .cards-block {
   margin: 8px 0;
@@ -275,35 +385,6 @@ function plainText(): string {
   display: grid;
   gap: 8px;
   margin-bottom: 10px;
-}
-
-.cite-block {
-  margin: 6px 0 8px;
-  padding: 8px 12px;
-  border: 1px solid var(--border-light);
-  border-radius: var(--radius-sm);
-  background: var(--bg-chat-dark);
-  color: var(--text-secondary);
-  font-size: 12px;
-}
-
-.cite-block summary {
-  font-weight: 600;
-  cursor: pointer;
-  user-select: none;
-}
-
-.cite-block ol {
-  margin: 6px 0 0;
-  padding-left: 18px;
-}
-
-.cite-block blockquote {
-  margin-top: 2px;
-  padding-left: 8px;
-  border-left: 2px solid var(--border-normal);
-  color: var(--text-hint);
-  font-size: 11px;
 }
 
 /* 状态横幅 */
@@ -367,7 +448,7 @@ function plainText(): string {
   }
 
   .ai-content {
-    margin: 6px 0 10px;
+    margin: 0 0 10px;
     font-size: 15px;
   }
 

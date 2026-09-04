@@ -26,10 +26,30 @@ const {
 } = useStreamChat()
 
 const sidebarVisible = ref(false)
+/** 桌面（≥1024）：左侧菜单折叠状态；移动端由抽屉 sidebarVisible 控制 */
+const desktopSidebarCollapsed = ref(false)
+const isDesktop = ref(false)
+let mq: MediaQueryList | null = null
+
+function onMqChange(e: MediaQueryListEvent): void {
+  isDesktop.value = e.matches
+}
 
 onMounted(() => {
+  mq = window.matchMedia('(min-width: 1024px)')
+  isDesktop.value = mq.matches
+  mq.addEventListener('change', onMqChange)
   ensureSession()
 })
+
+/** 顶部栏左侧按钮：桌面折叠/展开左侧菜单，移动端开关抽屉 */
+function handleToggleSidebar(): void {
+  if (isDesktop.value) {
+    desktopSidebarCollapsed.value = !desktopSidebarCollapsed.value
+  } else {
+    sidebarVisible.value = !sidebarVisible.value
+  }
+}
 
 function handleNewChat(): void {
   newChat()
@@ -109,6 +129,7 @@ function handleTouchEnd(e: TouchEvent): void {
 }
 
 onUnmounted(() => {
+  mq?.removeEventListener('change', onMqChange)
   document.removeEventListener('touchstart', handleTouchStart)
   document.removeEventListener('touchmove', handleTouchMove)
   document.removeEventListener('touchend', handleTouchEnd)
@@ -116,9 +137,10 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="app-shell">
+  <div :class="['app-shell', { collapsed: desktopSidebarCollapsed }]">
     <Sidebar
       :visible="sidebarVisible"
+      :collapsed="desktopSidebarCollapsed"
       :sessions="state.sessions"
       :current-session-id="state.currentSessionId"
       @close="sidebarVisible = false"
@@ -130,7 +152,7 @@ onUnmounted(() => {
     <div :class="['main-content', { pushed: sidebarVisible }]">
       <HeaderBar
         :subtitle="currentSubtitle"
-        @toggle-sidebar="sidebarVisible = !sidebarVisible"
+        @toggle-sidebar="handleToggleSidebar"
       />
 
       <!-- 空态：问候语（无卡片）直接置于输入框上方，整体居中 -->
@@ -267,6 +289,11 @@ onUnmounted(() => {
     border-radius: 0;
     background: var(--bg-chat);
     box-shadow: none;
+  }
+
+  /* 侧栏折叠后主区贴边，去掉左边线 */
+  .app-shell.collapsed .main-content {
+    border-left: none;
   }
 
   .main-content :deep(.chat-area) {

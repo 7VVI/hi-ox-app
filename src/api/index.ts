@@ -52,6 +52,12 @@ export function sendFeedback(conversationId: string, rating: 'good' | 'bad'): vo
     })
 }
 
+/** 会话标题（首个 turn 后后端异步生成：LLM 优先，兜底为首条消息截断） */
+export async function fetchConversationTitle(conversationId: string): Promise<string> {
+  const data: { title: string } = await http.get(`/conversations/${conversationId}/title`)
+  return data.title || ''
+}
+
 function newMsgId(): string {
   return (
     (crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2)) +
@@ -130,4 +136,5 @@ export async function streamChat(
 export const conversationApi = { create: createConversation }
 export const assetApi = { upload: uploadAsset }
 export const feedbackApi = { send: sendFeedback }
+export const titleApi = { fetch: fetchConversationTitle }
 export const chatApi = { streamChat }

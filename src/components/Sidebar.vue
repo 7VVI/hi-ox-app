@@ -5,6 +5,7 @@ import SvgIcon from '@/components/SvgIcon.vue'
 
 const props = defineProps<{
   visible: boolean
+  collapsed: boolean
   sessions: SessionMeta[]
   currentSessionId: string
 }>()
@@ -86,7 +87,7 @@ function formatTime(ts: number): string {
   </Transition>
 
   <!-- 侧边面板 -->
-  <div :class="['sidebar-panel', { open: visible }]">
+  <div :class="['sidebar-panel', { open: visible, collapsed }]">
     <!-- 搜索栏 -->
     <div class="sidebar-search">
       <div class="search-wrap">
@@ -103,7 +104,7 @@ function formatTime(ts: number): string {
       <div class="sidebar-avatar">
         <SvgIcon name="robot-avatar-sidebar" :width="36" :height="36" />
       </div>
-      <div class="sidebar-title" @click="emit('new-chat')">小鸥</div>
+      <div class="sidebar-title" @click="emit('new-chat')">小达</div>
     </div>
 
     <!-- 分隔线 -->
@@ -370,6 +371,11 @@ function formatTime(ts: number): string {
   .sidebar-item:hover .sidebar-item-delete {
     opacity: 1;
   }
+
+  /* 删除按钮浮现时文字让位，避免标题与按钮重叠（ellipsis 自动重算） */
+  .sidebar-item:hover .sidebar-item-text {
+    padding-right: 36px;
+  }
 }
 
 .sidebar-item-delete:hover {
@@ -464,6 +470,8 @@ function formatTime(ts: number): string {
   .sidebar-panel {
     position: static;
     flex-shrink: 0;
+    min-width: 0;
+    flex-basis: 280px;
     width: 280px;
     height: 100%;
     border: none;
@@ -472,6 +480,18 @@ function formatTime(ts: number): string {
     background: #fff;
     box-shadow: none;
     transform: none;
+    transition:
+      flex-basis 0.25s ease,
+      opacity 0.18s ease;
+  }
+
+  /* 折叠：只收 flex-basis（保持 width 不变，否则与过渡一起用时动画会卡在展开宽度） */
+  .sidebar-panel.collapsed {
+    overflow: hidden;
+    min-width: 0;
+    flex-basis: 0;
+    opacity: 0;
+    border-right: none;
   }
 
   .sidebar-overlay {

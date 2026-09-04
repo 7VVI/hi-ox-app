@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import SvgIcon from '@/components/SvgIcon.vue'
 import { assetApi } from '@/api'
 import type { QueuedMessage } from '@/types'
@@ -26,6 +26,22 @@ const emit = defineEmits<{
 
 const inputText = ref('')
 const isComposing = ref(false)
+const inputEl = ref<HTMLTextAreaElement | null>(null)
+
+/** 内容变化时自适应高度：单行贴底栏，超长换行撑大（CSS max-height 封顶后内部滚动） */
+function autoResize(): void {
+  const el = inputEl.value
+  if (!el) return
+  el.style.height = 'auto'
+  const h = el.scrollHeight
+  if (h > 0) {
+    el.style.height = h + 'px'
+  }
+}
+
+watch(inputText, () => {
+  void nextTick(autoResize)
+})
 
 /** voice | keyboard —— 与 hi-sense 一致的底栏双模式 */
 const chatKbMode = ref(true)
@@ -338,16 +354,19 @@ function onVoiceRelease(): void {
           </button>
         </div>
 
-        <!-- 键盘模式：输入框（流式期间也可输入，发送即入队） -->
+        <!-- 键盘模式：输入框（流式期间也可输入，发送即入队）；textarea 自动换行撑高 -->
         <template v-if="chatKbMode">
-          <input
+          <textarea
+            ref="inputEl"
             v-model="inputText"
+            rows="1"
             class="input-field"
             placeholder="问我任何问题..."
+            @input="autoResize"
             @keydown.enter="handleEnter"
             @compositionstart="isComposing = true"
             @compositionend="isComposing = false"
-          />
+          ></textarea>
           <!-- 主按钮状态机：发送 / 暂停 / 麦克风 / 转写中 -->
           <button
             class="icon-button"
@@ -567,7 +586,7 @@ function onVoiceRelease(): void {
 .input-row {
   display: flex;
   gap: 6px;
-  align-items: center;
+  align-items: flex-end; /* 多行时按钮贴底 */
   padding: 4px 6px;
   border: 1px solid var(--border-light);
   border-radius: var(--radius-md);
@@ -676,15 +695,19 @@ function onVoiceRelease(): void {
 }
 
 .input-field {
+  display: block;
   flex: 1;
-  height: 36px;
-  padding: 0 10px;
+  padding: 8px 10px;
   border: none;
   background: transparent;
   color: var(--text-primary);
   font-size: 14px;
+  line-height: 20px;
   font-family: inherit;
   outline: none;
+  resize: none;
+  overflow-y: auto;
+  max-height: 116px; /* 约 5 行，超出内部滚动 */
 }
 
 .icon-button {
@@ -772,9 +795,10 @@ function onVoiceRelease(): void {
   }
 
   .input-field {
-    height: 44px;
-    padding: 0 14px;
+    padding: 12px 14px;
     font-size: 15px;
+    line-height: 20px;
+    max-height: 124px;
   }
 
   .plus-btn,
