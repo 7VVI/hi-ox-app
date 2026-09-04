@@ -31,6 +31,13 @@ export interface ClarifyOption {
   hint?: string
 }
 
+/** 澄清作答：选项 id（自由输入为 null）+ 补充/自定义文本 + 用户气泡展示文案 */
+export interface ClarifyAnswer {
+  optionId: string | null
+  text: string
+  display: string
+}
+
 /** 消息角色 */
 export type MessageRole = 'user' | 'assistant'
 
@@ -59,7 +66,16 @@ export interface ChatMessage {
   tools: ToolStatusItem[]
   attachments: Attachment[]
   citations: Citation[] | null
-  clarify: { question: string; options: ClarifyOption[]; chosen: string | null } | null
+  clarify: {
+    question: string
+    options: ClarifyOption[]
+    /** 已确认的选项 id（自由输入为 null）；null=未确认 */
+    chosen: string | null
+    /** 已确认答案的展示文案（选项文案或用户补充的文本）；确认后选项锁定不可再点 */
+    chosenText?: string | null
+    /** 未作答澄清却被后续普通消息跳过：卡片锁定并显示"已忽略选项" */
+    ignored?: boolean
+  } | null
   degraded: { code: string; tip: string } | null
   error: string | null
   usage: { model: string; in: number; out: number } | null
@@ -80,6 +96,8 @@ export interface SendMessageRequest {
   imageAssetIds?: string[]
   audioAssetId?: string
   clarifyOptionId?: string
+  /** 重新生成标记：后端先丢弃最后一轮问答，旧回答不进入 LLM 上下文 */
+  regenerate?: boolean
 }
 
 /** 资产上传返回 */

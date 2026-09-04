@@ -1,6 +1,12 @@
 import { reactive } from 'vue'
 import { chatApi, conversationApi, titleApi } from '@/api'
-import type { AgentFrame, ChatMessage, QueuedMessage, SendMessageRequest } from '@/types'
+import type {
+  AgentFrame,
+  ChatMessage,
+  ClarifyAnswer,
+  QueuedMessage,
+  SendMessageRequest,
+} from '@/types'
 import { showToast } from '@/utils/toast'
 
 /**
@@ -312,6 +318,14 @@ export function useStreamChat() {
     }
 
     const display = previewText ?? message.text ?? '🎤 [语音提问]'
+    // 普通消息绕过未确认的澄清直接发送：视为忽略该澄清，卡片锁定为"已忽略选项"
+    if (message.kind !== 'CLARIFY_ANSWER') {
+      const lastAi = [...msgs].reverse().find(m => m.role === 'assistant')
+      const c = lastAi?.clarify
+      if (c && c.chosen == null && !c.chosenText && !c.ignored) {
+        c.ignored = true
+      }
+    }
     msgs.push(newUserMessage(display, message.imageAssetIds))
     // 必须 reactive() 包装后再 push：否则局部引用是裸对象，
     // 对它的变更绕过 proxy set 陷阱，界面永远不会更新
@@ -328,7 +342,10 @@ export function useStreamChat() {
       aiMsg.toolStatus = 'done'
     } catch (err) {
       if ((err as Error)?.name === 'AbortError') {
-        aiMsg.text += '\n\n*已停止生成*'
+        // abort() 在文本为空时已即时写入过标记，这里去重避免出现两次"已停止生成"
+        if (!aiMsg.text.includes('已停止生成')) {
+          aiMsg.text += '\n\n*已停止生成*'
+        }
       } else {
         aiMsg.error = (err as Error)?.message || '网络异常'
       }
@@ -344,9 +361,16 @@ export function useStreamChat() {
       } else {
         localStorage.removeItem(LS_MSG(sid))
       }
-      // 本会话队列下一条（后台也照常发出并写回来源会话）
+      // 本会话队列下一条（后台也照常发出并写回来源会话）。
+      // 但回合以未确认的澄清收尾时挂起队列：此时自动发送会被当成新问题，
+      // 在旧澄清下面又叠出一个新澄清，两张卡片都能点、语义错乱
+      const clarifyAwaiting =
+        aiMsg.finishReason === 'clarify' &&
+        aiMsg.clarify != null &&
+        aiMsg.clarify.chosen == null &&
+        !aiMsg.clarify.chosenText
       const q = pendingBySession.get(sid)
-      if (q && q.length > 0) {
+      if (!clarifyAwaiting && q && q.length > 0) {
         const next = q.shift()!
         syncDerived()
         void dispatch(next, next.previewText, sid)
@@ -391,7 +415,7 @@ export function useStreamChat() {
         msg.citations = p.refs || []
         break
       case 'clarify.requested':
-        msg.clarify = { question: p.question, options: p.options || [], chosen: null }
+        msg.clarify = { question: p.question, options: p.options || [], chosen: null, chosenText: null }
         break
       case 'turn.degraded':
         msg.degraded = { code: p.code, tip: p.userTip }
@@ -428,6 +452,13 @@ export function useStreamChat() {
     syncDerived()
   }
 
+  /** 记录澄清作答：卡片立即锁定为已确认态（选项 id + 展示文案），且随消息持久化 */
+  function answerClarify(msg: ChatMessage, answer: ClarifyAnswer): void {
+    if (!msg.clarify) return
+    msg.clarify.chosen = answer.optionId
+    msg.clarify.chosenText = answer.display
+  }
+
   /** 启动时恢复最近会话；无历史会话则停留在空的新对话界面（发首条消息时才登记） */
   function ensureSession(): void {
     if (state.sessions.length > 0) {
@@ -456,9 +487,11 @@ export function useStreamChat() {
     const questionMsg = state.messages[idx - 1]
     if (!questionMsg || questionMsg.role !== 'user') return
     const question = questionMsg.text
-    // 截断该提问及其后续（含本条回答），同一问题重问
+    // 截断该提问及其后续（含本条回答），同一问题重问；
+    // 后端按 regenerate 标记丢弃其持久化的最后一轮，旧回答不再进入 LLM 上下文
     state.messages.splice(idx - 1)
-    void send({ kind: 'TEXT', text: question })
+    persistSession(state.currentSessionId, state.messages)
+    void send({ kind: 'TEXT', text: question, regenerate: true })
   }
 
   return {
@@ -466,6 +499,7 @@ export function useStreamChat() {
     send,
     abort,
     removeQueued,
+    answerClarify,
     newChat,
     selectSession,
     deleteSession,

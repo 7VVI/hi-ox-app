@@ -8,7 +8,7 @@ import Toast from '@/components/Toast.vue'
 import SvgIcon from '@/components/SvgIcon.vue'
 import { useStreamChat } from '@/hooks/useStreamChat'
 import { feedbackApi } from '@/api'
-import type { ChatMessage } from '@/types'
+import type { ChatMessage, ClarifyAnswer } from '@/types'
 import { showToast } from '@/utils/toast'
 
 const {
@@ -23,6 +23,7 @@ const {
   currentBackendId,
   regenerateFrom,
   removeQueued,
+  answerClarify,
 } = useStreamChat()
 
 const sidebarVisible = ref(false)
@@ -79,8 +80,17 @@ async function handleSendAudio(assetId: string): Promise<void> {
   await send({ kind: 'AUDIO', audioAssetId: assetId }, '🎤 [语音提问]')
 }
 
-async function handleClarify(optionId: string): Promise<void> {
-  await send({ kind: 'CLARIFY_ANSWER', clarifyOptionId: optionId }, '已选择选项')
+/** 澄清作答：卡片先锁定为已确认态，再以 CLARIFY_ANSWER 发送（用户气泡展示所选/所补文案） */
+async function handleClarify(answer: ClarifyAnswer, message: ChatMessage): Promise<void> {
+  answerClarify(message, answer)
+  await send(
+    {
+      kind: 'CLARIFY_ANSWER',
+      clarifyOptionId: answer.optionId ?? undefined,
+      text: answer.text || undefined,
+    },
+    answer.display,
+  )
 }
 
 function handleFeedback(rating: 'good' | 'bad', _msg: ChatMessage): void {

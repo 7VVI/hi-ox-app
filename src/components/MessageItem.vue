@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { renderMarkdown } from '@/utils/markdown'
-import type { Attachment, ChatMessage } from '@/types'
+import type { Attachment, ChatMessage, ClarifyAnswer } from '@/types'
 import ProductCard from '@/components/ProductCard.vue'
 import DocCard from '@/components/DocCard.vue'
 import ClarifyCard from '@/components/ClarifyCard.vue'
@@ -9,10 +9,12 @@ import SvgIcon from '@/components/SvgIcon.vue'
 
 const props = defineProps<{
   message: ChatMessage
+  /** 是否为会话中最后一条消息（重新生成按钮只挂在最后一条上） */
+  isLast?: boolean
 }>()
 
 const emit = defineEmits<{
-  clarify: [optionId: string]
+  clarify: [answer: ClarifyAnswer, message: ChatMessage]
   feedback: [rating: 'good' | 'bad']
   copy: [text: string]
   regenerate: [messageId: string]
@@ -200,7 +202,7 @@ function plainText(): string {
     <ClarifyCard
       v-if="message.clarify"
       :clarify="message.clarify"
-      @choose="id => emit('clarify', id)"
+      @confirm="a => emit('clarify', a, props.message)"
     />
 
     <!-- 降级 / 错误 -->
@@ -210,8 +212,8 @@ function plainText(): string {
     </div>
     <div v-if="message.error" class="state-banner err">❌ {{ message.error }}</div>
 
-    <!-- 操作条（纯图标单色；顺序：复制 → 点赞 → 点踩 → 重新生成） -->
-    <div v-if="!message.isStreaming" class="msg-actions">
+    <!-- 操作条（纯图标单色；顺序：复制 → 点赞 → 点踩 → 重新生成）；澄清消息不展示 -->
+    <div v-if="!message.isStreaming && !message.clarify" class="msg-actions">
       <button class="action-icon" title="复制" aria-label="复制" @click="emit('copy', plainText())">
         <SvgIcon name="copy" :width="16" :height="16" color="#555" />
       </button>
@@ -221,7 +223,13 @@ function plainText(): string {
       <button class="action-icon" title="没帮助" aria-label="没帮助" @click="emit('feedback', 'bad')">
         <SvgIcon name="thumb-down" :width="16" :height="16" color="#555" />
       </button>
-      <button class="action-icon" title="重新生成回答" aria-label="重新生成回答" @click="emit('regenerate', props.message.id)">
+      <button
+        v-if="isLast"
+        class="action-icon"
+        title="重新生成回答"
+        aria-label="重新生成回答"
+        @click="emit('regenerate', props.message.id)"
+      >
         <SvgIcon name="refresh" :width="16" :height="16" color="#555" />
       </button>
     </div>
