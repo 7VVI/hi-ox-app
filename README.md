@@ -4,6 +4,15 @@
 代码风格与规范对齐 `hi-sense-web`：**Vue 3 `<script setup>` + TypeScript + Vite + SCSS**，
 移动优先（H5 430px 容器），桌面（≥1024px）自动切换为双栏布局。
 
+## 能力
+
+- **流式对话**：SSE 逐帧渲染（正文/推理/工具状态分离），支持中止与「重新生成」
+- **澄清交互**：低置信度提问以澄清卡片呈现——编号选项 + 自由输入 + 确认锁定；
+  问题已作为助手正文输出时卡片不再重复展示问题；卡片提供已确认/已忽略只读态
+- **富媒体与引用**：产品卡片、文档卡片、附件按响应顺序插入正文；引用角标悬停溯源
+- **消息反馈**：点赞/点踩（实心 + 浅灰底选中态），确认后锁定不可重复提交
+- **多会话**：切换会话不打断后台生成，按会话独立维护流与消息队列
+
 ## 启动
 
 ```bash
@@ -32,10 +41,10 @@ npm run format       # Prettier
 src/
 ├── api/index.ts          # axios 实例 + 会话/上传/反馈 + chatApi.streamChat（fetch 解析 SSE，可中止）
 ├── hooks/
-│   ├── useStreamChat.ts  # AgentEvent 帧 → 消息状态机（waiting→searching→done 工具状态）
+│   ├── useStreamChat.ts  # AgentEvent 帧 → 消息状态机（工具状态/澄清/反馈/降级）+ 多会话流管理
 │   └── useAutoScroll.ts  # 自动滚动（用户上翻不打扰）
 ├── components/           # HeaderBar / Sidebar / MessageList / MessageItem / InputArea /
-│                         # ProductCard / DocCard / ClarifyCard / SvgIcon / Toast
+│                         # ProductCard / DocCard / ClarifyCard / SvgIcon / Toast / 反馈按钮
 ├── types/index.ts        # ChatMessage / AgentFrame / Attachment / Citation ...
 ├── utils/                # markdown.ts（marked+DOMPurify）、toast.ts
 ├── styles/global.scss    # 设计令牌 + markdown 排版 + 动画
