@@ -58,6 +58,12 @@ export interface ChatMessage {
   /** 用户消息携带的图片 assetId */
   imageAssetIds?: string[]
   timestamp: number
+  /** 后端轮次 id（turn.started 帧携带；旧消息为空） */
+  turnId?: string
+  /** 后端轮次序号（turn.completed 帧携带，对齐历史表 turn_seq；null = 无法反馈的轮次） */
+  turnSeq?: number | null
+  /** 点赞/点踩结果：确认后锁定，不可再次反馈 */
+  feedback?: 'good' | 'bad' | null
 
   /** ==== assistant 专属 ==== */
   isStreaming?: boolean

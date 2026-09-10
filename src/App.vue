@@ -24,6 +24,7 @@ const {
   regenerateFrom,
   removeQueued,
   answerClarify,
+  setFeedback,
 } = useStreamChat()
 
 const sidebarVisible = ref(false)
@@ -93,11 +94,13 @@ async function handleClarify(answer: ClarifyAnswer, message: ChatMessage): Promi
   )
 }
 
-function handleFeedback(rating: 'good' | 'bad', _msg: ChatMessage): void {
-  showToast(rating === 'good' ? '感谢你的反馈' : '已记录，会持续优化')
+/** 点赞/点踩：先本地锁定选中态并持久化，再异步上报（按轮次，后端幂等 first-wins）；不打扰用户 */
+function handleFeedback(rating: 'good' | 'bad', msg: ChatMessage): void {
+  if (msg.feedback || msg.turnSeq == null) return
+  setFeedback(msg, rating)
   const cid = currentBackendId()
   if (cid) {
-    feedbackApi.send(cid, rating)
+    feedbackApi.send(cid, rating, msg.turnSeq, msg.turnId)
   }
 }
 

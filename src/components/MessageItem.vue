@@ -56,6 +56,12 @@ const toolSummary = computed(() => {
 
 const summaryExpanded = ref(false)
 
+/** 反馈：已确认（feedback 置位）或轮次序号缺失（旧消息/降级轮）后锁定，不可再次反馈 */
+const feedbackLocked = computed(() => !props.message.turnSeq || !!props.message.feedback)
+/** 选中态：实心图标 + 浅灰圆角底（颜色与其他图标一致的深灰） */
+const ratedGood = computed(() => props.message.feedback === 'good')
+const ratedBad = computed(() => props.message.feedback === 'bad')
+
 /** 工具已结束但结果文本还没开始输出：汇总行尾显示加载点，文本开始后变为 › */
 const summaryLoading = computed(() => props.message.isStreaming && !props.message.text)
 
@@ -213,16 +219,33 @@ function plainText(): string {
     </div>
     <div v-if="message.error" class="state-banner err">❌ {{ message.error }}</div>
 
-    <!-- 操作条（纯图标单色；顺序：复制 → 点赞 → 点踩 → 重新生成）；澄清消息不展示 -->
+    <!-- 操作条（纯图标单色；顺序：复制 → 点赞 → 点踩 → 重新生成）；澄清消息不展示。
+       反馈确认后只显示被选中的那只图标（实心 + 浅灰圆角底），另一只隐藏 -->
     <div v-if="!message.isStreaming && !message.clarify" class="msg-actions">
       <button class="action-icon" title="复制" aria-label="复制" @click="emit('copy', plainText())">
         <SvgIcon name="copy" :width="16" :height="16" color="#555" />
       </button>
-      <button class="action-icon" title="有帮助" aria-label="有帮助" @click="emit('feedback', 'good')">
-        <SvgIcon name="thumb-up" :width="16" :height="16" color="#555" />
+      <button
+        v-if="!ratedBad"
+        class="action-icon"
+        :class="{ chosen: ratedGood }"
+        title="有帮助"
+        aria-label="有帮助"
+        :disabled="feedbackLocked"
+        @click="emit('feedback', 'good')"
+      >
+        <SvgIcon :name="ratedGood ? 'thumb-up-fill' : 'thumb-up'" :width="16" :height="16" color="#555" />
       </button>
-      <button class="action-icon" title="没帮助" aria-label="没帮助" @click="emit('feedback', 'bad')">
-        <SvgIcon name="thumb-down" :width="16" :height="16" color="#555" />
+      <button
+        v-if="!ratedGood"
+        class="action-icon"
+        :class="{ chosen: ratedBad }"
+        title="没帮助"
+        aria-label="没帮助"
+        :disabled="feedbackLocked"
+        @click="emit('feedback', 'bad')"
+      >
+        <SvgIcon :name="ratedBad ? 'thumb-down-fill' : 'thumb-down'" :width="16" :height="16" color="#555" />
       </button>
       <button
         v-if="isLast"
@@ -446,6 +469,21 @@ function plainText(): string {
 
 .action-icon:hover {
   background: var(--bg-chat-dark);
+}
+
+/* 已确认的反馈：实心图标 + 浅灰圆角底块（参考 ChatGPT 反馈按钮样式），锁定不可再点 */
+.action-icon.chosen,
+.action-icon.chosen:disabled:hover {
+  background: #f2f2f2;
+  border-radius: 8px;
+}
+
+.action-icon:disabled {
+  cursor: default;
+}
+
+.action-icon:disabled:hover {
+  background: transparent;
 }
 
 @media (width >= 1024px) {

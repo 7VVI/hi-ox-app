@@ -52,6 +52,9 @@ function persistMessages(sessionId: string, msgs: ChatMessage[]): void {
     text: m.text,
     imageAssetIds: m.imageAssetIds,
     timestamp: m.timestamp,
+    turnId: m.turnId,
+    turnSeq: m.turnSeq,
+    feedback: m.feedback,
     attachments: m.attachments,
     citations: m.citations,
     clarify: m.clarify,
@@ -386,6 +389,7 @@ export function useStreamChat() {
 
     switch (ev) {
       case 'turn.started':
+        msg.turnId = p.turnId
         msg.toolStatus = 'waiting'
         break
       case 'delta.text':
@@ -426,6 +430,7 @@ export function useStreamChat() {
       case 'turn.completed':
         msg.isStreaming = false
         msg.finishReason = p.finishReason
+        msg.turnSeq = p.turnSeq ?? null
         msg.toolStatus = 'done'
         break
       case 'error':
@@ -457,6 +462,18 @@ export function useStreamChat() {
     if (!msg.clarify) return
     msg.clarify.chosen = answer.optionId
     msg.clarify.chosenText = answer.display
+  }
+
+  /**
+   * 点赞/点踩确认：乐观置位并随消息持久化（后端按轮次 first-wins 幂等，
+   * 刷新后仍保持选中态）；已确认的轮次不可再次反馈。
+   */
+  function setFeedback(msg: ChatMessage, rating: 'good' | 'bad'): void {
+    if (msg.feedback) return
+    msg.feedback = rating
+    if (state.currentSessionId) {
+      persistSession(state.currentSessionId, state.messages)
+    }
   }
 
   /** 启动时恢复最近会话；无历史会话则停留在空的新对话界面（发首条消息时才登记） */
@@ -500,6 +517,7 @@ export function useStreamChat() {
     abort,
     removeQueued,
     answerClarify,
+    setFeedback,
     newChat,
     selectSession,
     deleteSession,

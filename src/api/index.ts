@@ -43,10 +43,15 @@ export async function uploadAsset(file: File): Promise<AssetInfo> {
   return res.json()
 }
 
-/** 反馈（fire-and-forget） */
-export function sendFeedback(conversationId: string, rating: 'good' | 'bad'): void {
+/** 反馈（fire-and-forget；一轮一评：携带轮次序号，后端按轮次幂等 first-wins） */
+export function sendFeedback(
+  conversationId: string,
+  rating: 'good' | 'bad',
+  turnSeq: number | null,
+  turnId?: string
+): void {
   http
-    .post(`/conversations/${conversationId}/feedback`, { rating })
+    .post(`/conversations/${conversationId}/feedback`, { rating, turnSeq, turnId })
     .catch(() => {
       /* 反馈失败不打扰用户 */
     })
