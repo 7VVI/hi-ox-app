@@ -65,6 +65,16 @@ const ratedBad = computed(() => props.message.feedback === 'bad')
 /** 工具已结束但结果文本还没开始输出：汇总行尾显示加载点，文本开始后变为 › */
 const summaryLoading = computed(() => props.message.isStreaming && !props.message.text)
 
+/**
+ * 正文可见文本：澄清轮的助手正文就是澄清问题本身（后端会先把问题作为 delta.text 下发），
+ * 该问题统一由澄清卡片在框内展示，正文不再重复渲染同一句；非澄清消息原样返回。
+ */
+const visibleText = computed(() => {
+  const text = props.message.text || ''
+  const question = props.message.clarify?.question
+  return question && text.trim() === question.trim() ? '' : text
+})
+
 /** 有序内容块：按附件推送位置切分文本，保持后端响应顺序（文字→卡片→文字…） */
 interface ContentBlock {
   kind: 'text' | 'cards'
@@ -73,7 +83,7 @@ interface ContentBlock {
 }
 
 const contentBlocks = computed<ContentBlock[]>(() => {
-  const text = props.message.text
+  const text = visibleText.value
   const blocks: ContentBlock[] = []
   const atts = props.message.attachments
     .map((a, i) => ({ a, at: a.at ?? Number.MAX_SAFE_INTEGER, i }))
@@ -208,7 +218,6 @@ function plainText(): string {
     <ClarifyCard
       v-if="message.clarify"
       :clarify="message.clarify"
-      :hide-question="!!message.text"
       @confirm="a => emit('clarify', a, props.message)"
     />
 

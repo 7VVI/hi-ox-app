@@ -28,6 +28,15 @@ const {
 } = useStreamChat()
 
 const sidebarVisible = ref(false)
+
+/** 会话滚动位置：是否停在底部（false 时显示"回到最新"浮标） */
+const listRef = ref<InstanceType<typeof MessageList> | null>(null)
+const atBottom = ref(true)
+
+function backToBottom(): void {
+  listRef.value?.backToBottom()
+  atBottom.value = true
+}
 /** 桌面（≥1024）：左侧菜单折叠状态；移动端由抽屉 sidebarVisible 控制 */
 const desktopSidebarCollapsed = ref(false)
 const isDesktop = ref(false)
@@ -174,7 +183,7 @@ onUnmounted(() => {
           <div class="empty-composer">
             <div class="welcome-row">
               <SvgIcon name="robot-avatar-ml" :width="64" :height="64" />
-              <p class="welcome-text">您好，欢迎使用海鸥测绘智能客服。请问有什么可以帮您？</p>
+              <p class="welcome-text">Hi，我是小达，有什么可以帮您？</p>
             </div>
 
             <InputArea
@@ -192,13 +201,26 @@ onUnmounted(() => {
 
       <template v-else>
         <MessageList
+          ref="listRef"
           :messages="state.messages"
           :is-streaming="state.isStreaming"
           @clarify="handleClarify"
           @feedback="handleFeedback"
           @copy="handleCopy"
           @regenerate="regenerateFrom"
+          @at-bottom-change="v => (atBottom = v)"
         />
+
+        <!-- 上翻离开底部时：浮标回到最新位置（点击平滑回到底部并恢复跟随） -->
+        <button
+          v-if="!atBottom"
+          class="back-to-bottom"
+          title="回到最新"
+          aria-label="回到最新"
+          @click="backToBottom"
+        >
+          <SvgIcon name="arrow-down" :width="18" :height="18" color="#464555" />
+        </button>
 
         <InputArea
           :is-streaming="state.isStreaming"
@@ -229,6 +251,7 @@ onUnmounted(() => {
 }
 
 .main-content {
+  position: relative; /* "回到最新"浮标的定位基准 */
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -240,6 +263,45 @@ onUnmounted(() => {
 
 .main-content.pushed {
   transform: translateX(280px);
+}
+
+/* ===== 回到最新位置浮标：上翻离开底部时出现，悬于输入区上方居中 ===== */
+.back-to-bottom {
+  position: absolute;
+  bottom: 132px; /* 输入区高度之上 */
+  left: 50%;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid rgb(0 0 0 / 6%);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 4px 14px rgb(28 25 23 / 12%);
+  cursor: pointer;
+  transform: translateX(-50%);
+  transition:
+    box-shadow 0.15s,
+    transform 0.15s;
+  animation: back-to-bottom-in 0.18s ease-out;
+}
+
+.back-to-bottom:hover {
+  box-shadow: 0 6px 18px rgb(28 25 23 / 18%);
+  transform: translateX(-50%) translateY(-1px);
+}
+
+@keyframes back-to-bottom-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
 }
 
 /* ===== 空态布局：问候语（无卡片）置于输入框上方，输入框居中 ===== */
@@ -263,27 +325,82 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
-  width: min(560px, 100%);
+  gap: 24px;
+  width: min(760px, 100%);
   margin-top: -96px; /* 抵消问候语占位，让输入框贴近屏幕正中 */
 }
 
 .welcome-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: center;
+  gap: 12px;
 }
 
 .welcome-text {
-  color: var(--text-secondary);
-  font-size: 14px;
-  line-height: 1.6;
-  text-align: left;
+  color: var(--text-primary);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: 0.2px;
+  text-align: center;
 }
 
 .empty-composer :deep(.chat-bottom-section) {
   width: 100%;
   border-top: none;
+}
+
+/* ===== 起始对话框：放大 + 细灰描边（仅空态；会话中的输入条保持紧凑） ===== */
+.empty-composer :deep(.input-row) {
+  border: 1px solid #d9d9d9;
+  border-radius: 18px;
+  padding: 10px 12px;
+  background: #fff;
+  box-shadow: 0 2px 10px rgb(28 25 23 / 4%);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.empty-composer :deep(.input-row:focus-within) {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgb(50 104 255 / 8%);
+}
+
+.empty-composer :deep(.input-field) {
+  min-height: 52px;
+  padding: 12px;
+  font-size: 16px;
+  line-height: 26px;
+  max-height: 168px;
+}
+
+.empty-composer :deep(.icon-button) {
+  width: 40px;
+  height: 40px;
+}
+
+/* 窄屏（H5）：字号与对话框等比收敛，避免标题溢出 */
+@media (width <= 600px) {
+  .empty-composer {
+    gap: 18px;
+  }
+
+  .welcome-row :deep(svg) {
+    width: 40px;
+    height: 40px;
+  }
+
+  .welcome-text {
+    font-size: 20px;
+  }
+
+  .empty-composer :deep(.input-field) {
+    min-height: 46px;
+    font-size: 15px;
+    line-height: 24px;
+  }
 }
 
 /* ===== 桌面（≥1024）：全屏布局（无边距、无圆角卡片），顶栏 + 全高侧栏 + 主区放大 ===== */

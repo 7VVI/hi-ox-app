@@ -13,11 +13,15 @@ const emit = defineEmits<{
   feedback: [rating: 'good' | 'bad', message: ChatMessage]
   copy: [text: string]
   regenerate: [messageId: string]
+  /** 是否贴底（false = 已上翻，外部据此显示"回到最新"按钮） */
+  atBottomChange: [atBottom: boolean]
 }>()
 
 /* ========== 自动滚动：发送/流式时跟随到底部；用户上翻时不打扰 ========== */
 const listEl = ref<HTMLElement | null>(null)
 const userScrolledUp = ref(false)
+/** 当前是否停在会话底部（上翻时 false：显示"回到最新"浮标） */
+const atBottom = ref(true)
 let programmaticGuard = false
 let priorUserCount = 0
 const NEAR_BOTTOM_PX = 80
@@ -31,6 +35,10 @@ function onChatScroll(): void {
   const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM_PX
   // 只有用户真的离开底部才标记“上翻”，回到底部立即恢复跟随
   userScrolledUp.value = !nearBottom
+  if (atBottom.value !== nearBottom) {
+    atBottom.value = nearBottom
+    emit('atBottomChange', nearBottom)
+  }
 }
 
 function scrollToBottom(force = false): void {
@@ -102,6 +110,16 @@ watch(
     }
   }
 )
+
+/** 回到最新位置（外部浮标"回到最新"按钮调用）：强制滚到底部并恢复跟随 */
+function backToBottom(): void {
+  userScrolledUp.value = false
+  atBottom.value = true
+  emit('atBottomChange', true)
+  scrollToBottom(true)
+}
+
+defineExpose({ backToBottom })
 </script>
 
 <template>
