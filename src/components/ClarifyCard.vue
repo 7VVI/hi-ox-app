@@ -10,6 +10,8 @@ const props = defineProps<{
     chosenText?: string | null
     ignored?: boolean
   }
+  /** 问题已作为助手正文（delta.text）显示时置 true：卡片不再重复展示问题 */
+  hideQuestion?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -64,7 +66,7 @@ function optLabel(opt: ClarifyOption): string {
 
 <template>
   <div class="clarify-card">
-    <div class="clarify-q">{{ clarify.question }}</div>
+    <div v-if="!props.hideQuestion" class="clarify-q">{{ clarify.question }}</div>
 
     <!-- 已确认/已忽略：只读展示结果，选项不可再点 -->
     <div v-if="locked" class="clarify-answer">

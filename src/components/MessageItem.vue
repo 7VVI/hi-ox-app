@@ -202,6 +202,7 @@ function plainText(): string {
     <ClarifyCard
       v-if="message.clarify"
       :clarify="message.clarify"
+      :hide-question="!!message.text"
       @confirm="a => emit('clarify', a, props.message)"
     />
 
