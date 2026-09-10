@@ -1,7 +1,7 @@
 # hi-ox-app · 海鸥测绘 AI 客服前端（Vue 3 + TS）
 
 对接自研 Agent Harness 后端（[hi-ox-service](../hi-ox-service)）的对话界面。
-代码风格与规范对齐 `hi-sense-web`：**Vue 3 `<script setup>` + TypeScript + Vite + SCSS**，
+技术栈：**Vue 3 `<script setup>` + TypeScript + Vite + SCSS**，
 移动优先（H5 430px 容器），桌面（≥1024px）自动切换为双栏布局。
 
 ## 能力
@@ -32,7 +32,7 @@ npm run format       # Prettier
 | **H5 / <1024px** | 430px 居中容器、页底 `#d0d0d0`；顶栏（菜单/标题/新建）+ 抽屉侧栏（支持触摸滑动开合、主区推开）；输入区为「键盘 / 按住说话」双模式，录音带全屏蓝色渐变遮罩+波形 |
 | **Web / ≥1024px** | 保留本项目双栏布局：侧栏常驻卡片 + 主区圆角白卡（内容限宽 760px）；顶栏隐藏 |
 
-视觉令牌全部来自 `src/styles/global.scss`（与 hi-sense-web 同源：`--primary #3268ff`、
+视觉令牌全部来自 `src/styles/global.scss`（`--primary #3268ff`、
 气泡 `--radius-sm 8px`、聊天区 `#f6f7fb`、3px 滚动条、`.markdown-body` 等）。
 
 ## 结构
@@ -51,7 +51,7 @@ src/
 └── assets/icons/         # SVG 雪碧图源（vite-plugin-svg-icons）
 ```
 
-## 约定（与 hi-sense-web 一致）
+## 工程约定
 
 - 组件统一 `<script setup lang="ts">`，props/emits 用类型字面量声明
 - 图标走 `<SvgIcon name="xxx" />` 雪碧图（`assets/icons/*.svg`，`fill="currentColor"`）
