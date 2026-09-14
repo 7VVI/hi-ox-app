@@ -143,8 +143,8 @@ function plainText(): string {
 
   <!-- AI 消息 -->
   <div v-else class="ai-column msg-animate">
-    <!-- 等待首包：三点 -->
-    <div v-if="message.toolStatus === 'waiting' && !message.text" class="loading-content">
+    <!-- 等待首包：三点（时间线已出现步骤时不再显示——下方已在输出） -->
+    <div v-if="message.toolStatus === 'waiting' && !message.text && !message.timeline?.length" class="loading-content">
       <div class="loading-dots">
         <div class="dot" />
         <div class="dot" />

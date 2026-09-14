@@ -75,7 +75,8 @@ watch(
   }
 )
 
-// 消息进入/流式增量/卡片与澄清插入 → 跟随滚动（覆盖文本、附件、引用、澄清、横幅等一切撑高内容的变化）
+// 消息进入/流式增量/卡片与澄清插入/时间线增长 → 跟随滚动
+// （覆盖文本、附件、引用、澄清、横幅，以及思考/说明/工具步骤等一切撑高内容的变化）
 watch(
   () =>
     props.messages
@@ -86,6 +87,10 @@ watch(
             m.attachments.length,
             m.citations?.length ?? 0,
             m.tools.length,
+            // 时间线签名：项数 + 各行文本长度（思考/说明增量亦触发跟随，不再只等工具事件）
+            (m.timeline ?? [])
+              .map(t => (t.kind === 'think' || t.kind === 'text' ? t.text.length : 1))
+              .join(','),
             m.clarify ? 1 : 0,
             m.degraded ? 1 : 0,
             m.error ? 1 : 0,

@@ -46,9 +46,9 @@ function labelOf(item: TimelineItem): string {
   return TOOL_LABEL[item.tool] || item.tool
 }
 
-/** 工具行第一行：检索关键字（多个以 | 分割）。 */
+/** 工具行第一行：检索关键字（多个以 | 分割，两侧加「」）。 */
 function keywordsOf(item: TimelineItem): string {
-  return item.kind === 'tool' ? item.query || '' : ''
+  return item.kind === 'tool' && item.query ? `「${item.query}」` : ''
 }
 
 /** 工具行第二行：检索结果摘要（如「找到 4 个结果」）；进行中不展示。 */
