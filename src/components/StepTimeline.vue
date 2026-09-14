@@ -56,6 +56,19 @@ function resultOf(item: TimelineItem): string {
   return item.kind === 'tool' && item.state !== 'started' ? item.result || '' : ''
 }
 
+/** 思考行展开态（按渲染下标）：点击展开全文，再点折叠 */
+const expandedThink = ref(new Set<number>())
+
+function toggleThink(i: number): void {
+  const next = new Set(expandedThink.value)
+  if (next.has(i)) {
+    next.delete(i)
+  } else {
+    next.add(i)
+  }
+  expandedThink.value = next
+}
+
 const running = computed(() => props.items.some(i => i.kind === 'tool' && i.state === 'started'))
 
 /** 折叠态摘要文案：进行中→「正在处理」，有检索→「检索完成」，否则「已完成 N 步」 */
@@ -136,20 +149,33 @@ const showHeader = computed(() => hasItems.value)
         </span>
 
         <div class="step-content">
-          <div class="step-line">
-            <span
-              class="step-title"
-              :class="{ running: item.kind === 'tool' && item.state === 'started', think: item.kind === 'think', failed: item.kind === 'tool' && item.state === 'failed' }"
-            >{{ labelOf(item) }}</span>
-            <span v-if="item.kind === 'tool' && item.state !== 'started' && item.durationMs != null" class="step-dur">{{ item.durationMs }}ms</span>
-            <span v-if="item.kind === 'tool' && item.state === 'failed'" class="step-failed">失败</span>
+          <!-- 思考行：一行摘要（标题 + 预览，超长省略）；点击展开全文，再点折叠 -->
+          <div
+            v-if="item.kind === 'think'"
+            class="step-line think-line"
+            :class="{ expanded: expandedThink.has(i) }"
+            :title="expandedThink.has(i) ? '点击折叠思考' : '点击展开思考'"
+            @click="toggleThink(i)"
+          >
+            <span class="step-title think">思考</span>
+            <span class="step-think-preview">{{ item.text }}</span>
           </div>
-          <!-- 思考正文 / 工具查询词与结果摘要 -->
-          <div v-if="item.kind === 'text'" class="step-loop-text">{{ item.text }}</div>
-          <div v-else-if="item.kind === 'think'" class="step-think-text">{{ item.text }}</div>
-          <template v-else-if="item.kind === 'tool'">
-            <div v-if="keywordsOf(item)" class="step-keywords" :title="keywordsOf(item)">{{ keywordsOf(item) }}</div>
-            <div v-if="resultOf(item)" class="step-result" :title="resultOf(item)">{{ resultOf(item) }}</div>
+
+          <template v-else>
+            <div class="step-line">
+              <span
+                class="step-title"
+                :class="{ running: item.kind === 'tool' && item.state === 'started', failed: item.kind === 'tool' && item.state === 'failed' }"
+              >{{ labelOf(item) }}</span>
+              <span v-if="item.kind === 'tool' && item.state !== 'started' && item.durationMs != null" class="step-dur">{{ item.durationMs }}ms</span>
+              <span v-if="item.kind === 'tool' && item.state === 'failed'" class="step-failed">失败</span>
+            </div>
+            <!-- 说明正文 / 工具查询词与结果摘要 -->
+            <div v-if="item.kind === 'text'" class="step-loop-text">{{ item.text }}</div>
+            <template v-else-if="item.kind === 'tool'">
+              <div v-if="keywordsOf(item)" class="step-keywords" :title="keywordsOf(item)">{{ keywordsOf(item) }}</div>
+              <div v-if="resultOf(item)" class="step-result" :title="resultOf(item)">{{ resultOf(item) }}</div>
+            </template>
           </template>
         </div>
       </div>
@@ -362,12 +388,33 @@ const showHeader = computed(() => hasItems.value)
   word-break: break-word;
 }
 
-/* 思考正文 */
-.step-think-text {
-  margin-top: 3px;
+/* 思考行：标题 + 单行预览（超长省略号）；点击展开全文，再点折叠 */
+.think-line {
+  cursor: pointer;
+  user-select: none;
+}
+
+.think-line:hover .step-think-preview {
+  color: #6b7280;
+}
+
+.think-line.expanded {
+  align-items: flex-start;
+}
+
+.step-think-preview {
+  flex: 1;
+  min-width: 0;
   font-size: 12.5px;
-  line-height: 1.7;
+  line-height: 1.5;
   color: var(--step-hint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 展开：完整思考内容换行显示 */
+.think-line.expanded .step-think-preview {
   white-space: pre-wrap;
   word-break: break-word;
 }
