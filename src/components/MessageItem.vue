@@ -21,25 +21,6 @@ const emit = defineEmits<{
   regenerate: [messageId: string]
 }>()
 
-/**
- * 豆包式状态卡：仅工具执行中显示「正在X」。
- * 工具一结束即由 StepTimeline 时间线接管（trunk 竖线 + 图标 + 扫光，无卡片背景）。
- */
-const activeTool = computed<string | null>(() => {
-  if (!props.message.isStreaming) return null
-  const events = props.message.tools
-  const last = events[events.length - 1]
-  const LABEL: Record<string, string> = {
-    knowledge_search: '知识检索',
-    document_delivery: '文档检索',
-    web_search: '联网搜索',
-    skill: '加载技能',
-    ask_clarify: '澄清',
-    transfer_human: '转人工',
-  }
-  return last && last.state === 'started' ? LABEL[last.tool] || last.tool : null
-})
-
 /** 反馈：已确认（feedback 置位）或轮次序号缺失（旧消息/降级轮）后锁定，不可再次反馈 */
 const feedbackLocked = computed(() => !props.message.turnSeq || !!props.message.feedback)
 /** 选中态：实心图标 + 浅灰圆角底（颜色与其他图标一致的深灰） */
@@ -150,12 +131,6 @@ function plainText(): string {
         <div class="dot" />
         <div class="dot" />
       </div>
-    </div>
-
-    <!-- 工具调用状态卡：仅进行中显示「正在X」，结束即切换为常驻汇总行 -->
-    <div v-else-if="activeTool" class="tool-status">
-      <span class="tool-status-text">正在{{ activeTool }}</span>
-      <span class="tool-status-dots"><span /><span /><span /></span>
     </div>
 
     <!-- Agent 步骤时间线：顶部折叠头 + 思考/说明/工具行（不同前缀图标）；
@@ -276,41 +251,6 @@ function plainText(): string {
 }
 
 /* 工具调用状态：与结束后的汇总行同款灰色小字（无卡片底、无蓝色加粗） */
-.tool-status {
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
-  margin: 2px 0 8px;
-  color: #999;
-  font-size: 12px;
-  font-weight: 400;
-}
-
-.tool-status-text {
-  white-space: nowrap;
-}
-
-.tool-status-dots {
-  display: inline-flex;
-  gap: 3px;
-}
-
-.tool-status-dots span {
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: #999;
-  animation: typing 1s infinite;
-}
-
-.tool-status-dots span:nth-child(2) {
-  animation-delay: 0.15s;
-}
-
-.tool-status-dots span:nth-child(3) {
-  animation-delay: 0.3s;
-}
-
 /* 工具调用汇总：回答上方常驻小字，点击展开明细 */
 .tool-summary {
   display: inline-flex;

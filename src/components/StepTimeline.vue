@@ -71,9 +71,22 @@ function toggleThink(i: number): void {
 
 const running = computed(() => props.items.some(i => i.kind === 'tool' && i.state === 'started'))
 
-/** 折叠态摘要文案：进行中→「正在处理」，有检索→「检索完成」，否则「已完成 N 步」 */
+/** 是否进行中（整轮未结束且正文未开始输出）：头部显示实时活动文案并扫光 */
+const inProgress = computed(() => !props.done && !props.answerStarted)
+
+/** 进行中文案：随当前触发的步骤变化——工具运行→「正在知识检索…」；思考输出→「思考中…」 */
+const activityText = computed(() => {
+  const last = props.items[props.items.length - 1]
+  if (last?.kind === 'tool' && last.state === 'started') {
+    return `正在${labelOf(last)}…`
+  }
+  if (last) return '思考中…'
+  return '正在处理…'
+})
+
+/** 头部文案：进行中显示实时活动；结束或正文开始显示结果摘要 */
 const summaryText = computed(() => {
-  if (running.value) return '正在处理…'
+  if (inProgress.value) return activityText.value
   const search = props.items.find(i => i.kind === 'tool' && SEARCH_TOOLS.has(i.tool) && i.state !== 'started')
   if (search) return '检索完成'
   const tools = props.items.filter(i => i.kind === 'tool').length
@@ -122,8 +135,8 @@ const showHeader = computed(() => hasItems.value)
   <div v-if="showHeader" class="step-timeline">
     <!-- 顶部：折叠/展开头（左侧状态文案 + 右侧箭头，整行可点） -->
     <button class="timeline-head" type="button" @click="toggleCollapsed">
-      <span class="head-text" :class="{ running }">{{ summaryText }}</span>
-      <span class="head-count">{{ items.filter(i => i.kind === 'tool').length }} 个步骤</span>
+      <span class="head-text" :class="{ running: inProgress }">{{ summaryText }}</span>
+      <span v-if="!inProgress" class="head-count">{{ items.filter(i => i.kind === 'tool').length }} 个步骤</span>
       <svg class="head-arrow" :class="{ up: !collapsed }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
     </button>
 
