@@ -46,11 +46,14 @@ function labelOf(item: TimelineItem): string {
   return TOOL_LABEL[item.tool] || item.tool
 }
 
-/** 工具行副标题：查询词（进行中/完成都展示），无查询词则显示结果摘要。 */
-function subtitleOf(item: TimelineItem): string {
-  if (item.kind !== 'tool') return ''
-  if (item.state === 'started') return item.query || ''
-  return item.query || item.result || ''
+/** 工具行第一行：检索关键字（多个以 | 分割）。 */
+function keywordsOf(item: TimelineItem): string {
+  return item.kind === 'tool' ? item.query || '' : ''
+}
+
+/** 工具行第二行：检索结果摘要（如「找到 4 个结果」）；进行中不展示。 */
+function resultOf(item: TimelineItem): string {
+  return item.kind === 'tool' && item.state !== 'started' ? item.result || '' : ''
 }
 
 const running = computed(() => props.items.some(i => i.kind === 'tool' && i.state === 'started'))
@@ -144,7 +147,10 @@ const showHeader = computed(() => hasItems.value)
           <!-- 思考正文 / 工具查询词与结果摘要 -->
           <div v-if="item.kind === 'text'" class="step-loop-text">{{ item.text }}</div>
           <div v-else-if="item.kind === 'think'" class="step-think-text">{{ item.text }}</div>
-          <div v-else-if="subtitleOf(item)" class="step-sub" :title="subtitleOf(item)">{{ subtitleOf(item) }}</div>
+          <template v-else-if="item.kind === 'tool'">
+            <div v-if="keywordsOf(item)" class="step-keywords" :title="keywordsOf(item)">{{ keywordsOf(item) }}</div>
+            <div v-if="resultOf(item)" class="step-result" :title="resultOf(item)">{{ resultOf(item) }}</div>
+          </template>
         </div>
       </div>
 
@@ -366,9 +372,19 @@ const showHeader = computed(() => hasItems.value)
   word-break: break-word;
 }
 
-/* 工具查询词/结果摘要 */
-.step-sub {
-  margin-top: 2px;
+/* 工具行两行摘要：第一行检索关键字（多个以 | 分割），第二行结果数量 */
+.step-keywords {
+  margin-top: 3px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #6b7280;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.step-result {
+  margin-top: 1px;
   font-size: 12px;
   line-height: 1.5;
   color: var(--step-hint);

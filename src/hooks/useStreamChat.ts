@@ -410,7 +410,7 @@ export function useStreamChat() {
         })
         const tl2 = msg.timeline ?? (msg.timeline = [])
         if (p.state === 'started') {
-          tl2.push({ kind: 'tool', tool: p.tool, state: 'started', durationMs: null, error: null })
+          tl2.push({ kind: 'tool', tool: p.tool, state: 'started', durationMs: null, error: null, query: p.query ?? null })
         } else {
           const open = [...tl2].reverse().find((x): x is Extract<TimelineItem, { kind: 'tool' }> => x.kind === 'tool' && x.tool === p.tool && x.state === 'started')
           if (open) {
@@ -418,8 +418,9 @@ export function useStreamChat() {
             open.durationMs = p.durationMs ?? null
             open.error = p.error ?? null
             open.result = p.result ?? null
+            open.query = open.query || p.query || null
           } else {
-            tl2.push({ kind: 'tool', tool: p.tool, state: p.state, durationMs: p.durationMs ?? null, error: p.error ?? null })
+            tl2.push({ kind: 'tool', tool: p.tool, state: p.state, durationMs: p.durationMs ?? null, error: p.error ?? null, query: p.query ?? null, result: p.result ?? null })
           }
         }
         break
