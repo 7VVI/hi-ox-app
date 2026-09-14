@@ -1,4 +1,4 @@
-# hi-ox-app · 海鸥测绘 AI 客服前端（Vue 3 + TS）
+# hi-ox-app · 小达 AI 客服前端（Vue 3 + TS）
 
 对接自研 Agent Harness 后端（[hi-ox-service](../hi-ox-service)）的对话界面。
 技术栈：**Vue 3 `<script setup>` + TypeScript + Vite + SCSS**，

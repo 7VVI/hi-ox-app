@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "海鸥测绘 AI 智能客服前端（对接自研 Agent Harness 的 SSE 协议）",
+  "description": "小达 AI 客服前端（对接自研 Agent Harness 的 SSE 协议）",
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc -b && vite build",
