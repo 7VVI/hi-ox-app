@@ -51,9 +51,18 @@ function keywordsOf(item: TimelineItem): string {
   return item.kind === 'tool' && item.query ? `「${item.query}」` : ''
 }
 
-/** 工具行第二行：检索结果摘要（如「找到 4 个结果」）；进行中不展示。 */
+/**
+ * 工具行第二行：结果摘要（如「找到 4 个结果」）；进行中不展示。
+ * 展示侧兜底规范：去掉历史数据里的「[工具名]」前缀、取首行、
+ * 并把「找到 N 条证据」归一为「找到 N 个结果」。
+ */
 function resultOf(item: TimelineItem): string {
-  return item.kind === 'tool' && item.state !== 'started' ? item.result || '' : ''
+  if (item.kind !== 'tool' || item.state === 'started') return ''
+  const raw = item.result || ''
+  if (!raw) return ''
+  const first = raw.replace(/^\[[^\]]+\]\s*/, '').split('\n')[0].trim()
+  const found = first.match(/找到\s*(\d+)\s*条证据/)
+  return found ? `找到 ${found[1]} 个结果` : first
 }
 
 /** 思考行展开态（按渲染下标）：点击展开全文，再点折叠 */
