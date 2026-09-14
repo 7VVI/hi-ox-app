@@ -167,13 +167,17 @@ const showHeader = computed(() => hasItems.value)
                 class="step-title"
                 :class="{ running: item.kind === 'tool' && item.state === 'started', failed: item.kind === 'tool' && item.state === 'failed' }"
               >{{ labelOf(item) }}</span>
-              <span v-if="item.kind === 'tool' && item.state !== 'started' && item.durationMs != null" class="step-dur">{{ item.durationMs }}ms</span>
+              <!-- 检索关键字紧随标题右侧（同一行，超长省略） -->
+              <span
+                v-if="item.kind === 'tool' && keywordsOf(item)"
+                class="step-keywords-inline"
+                :title="keywordsOf(item)"
+              >{{ keywordsOf(item) }}</span>
               <span v-if="item.kind === 'tool' && item.state === 'failed'" class="step-failed">失败</span>
             </div>
-            <!-- 说明正文 / 工具查询词与结果摘要 -->
+            <!-- 说明正文 / 工具结果摘要（第二行） -->
             <div v-if="item.kind === 'text'" class="step-loop-text">{{ item.text }}</div>
             <template v-else-if="item.kind === 'tool'">
-              <div v-if="keywordsOf(item)" class="step-keywords" :title="keywordsOf(item)">{{ keywordsOf(item) }}</div>
               <div v-if="resultOf(item)" class="step-result" :title="resultOf(item)">{{ resultOf(item) }}</div>
             </template>
           </template>
@@ -367,12 +371,6 @@ const showHeader = computed(() => hasItems.value)
   color: #dc2626;
 }
 
-.step-dur {
-  font-size: 12px;
-  color: var(--step-hint);
-  font-variant-numeric: tabular-nums;
-}
-
 .step-failed {
   font-size: 11.5px;
   color: #dc2626;
@@ -419,9 +417,10 @@ const showHeader = computed(() => hasItems.value)
   word-break: break-word;
 }
 
-/* 工具行两行摘要：第一行检索关键字（多个以 | 分割），第二行结果数量 */
-.step-keywords {
-  margin-top: 3px;
+/* 工具行：第一行「标题 + 检索关键字」（关键字紧随右侧、超长省略），第二行结果数量 */
+.step-keywords-inline {
+  flex: 1;
+  min-width: 0;
   font-size: 12.5px;
   line-height: 1.5;
   color: #6b7280;
