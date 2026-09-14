@@ -1,18 +1,20 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { TimelineItem } from '@/types'
 
 /**
  * Agent 步骤时间线（对齐 hi-ox-agent 的 AgentTimeline 观感）：
  * - 顶部一行「折叠/展开」头：左侧文字随状态切换（进行中=扫光文案，完成=摘要），右侧箭头可点开合；
- * - 行内按发生顺序渲染：思考（灯泡图标，逐句）/ 工具调用（检索=文档、其它=扳手、澄清=问号…），
- *   不同类型前缀图标不同；进行中的行文字扫光，已完成的行静态呈现；
- * - 结论正文开始输出后自动折叠，用户点顶部任意位置可再展开/收起。
+ * - 行内按发生顺序渲染：思考（灯泡图标，逐句）/ 说明（loop 解说词，气泡）/ 工具调用
+ *   （检索=文档、其它=扳手、澄清=问号…），不同类型前缀图标不同；进行中的行文字扫光；
+ * - 结论正文开始输出后自动折叠；整轮真正结束（done）才追加「完成」节点。
  */
 const props = defineProps<{
   items: TimelineItem[]
   /** 结论正文是否已开始输出（正文开始即自动折叠） */
   answerStarted: boolean
+  /** 整轮是否已真正结束（turn.completed）：只有结束后才显示「完成」节点 */
+  done: boolean
 }>()
 
 const TOOL_LABEL: Record<string, string> = {
@@ -62,17 +64,36 @@ const summaryText = computed(() => {
   return tools ? `已完成 ${tools} 步` : '思考完成'
 })
 
-/** 折叠态：正文开始输出后自动折叠；出现思考/工具即重新展开 */
+/** 折叠态：正文开始输出后自动折叠；新一轮思考/工具进入且结论未开始 → 重新展开 */
 const collapsed = ref(props.answerStarted)
 
 function toggleCollapsed(): void {
   collapsed.value = !collapsed.value
 }
 
-function watchReset(): void {
-  if (!props.answerStarted) collapsed.value = false
-}
-watchReset()
+// 结论开始输出 → 自动折叠（实时流下同样生效）
+watch(
+  () => props.answerStarted,
+  started => {
+    if (started) collapsed.value = true
+  },
+)
+
+// 新一轮步骤进入且结论尚未开始输出 → 保持展开，让用户看到实时进度
+watch(
+  () => props.items.length,
+  () => {
+    if (!props.answerStarted) collapsed.value = false
+  },
+)
+
+// 整轮结束 → 收起时间线（结论已在正文区完整呈现）
+watch(
+  () => props.done,
+  finished => {
+    if (finished) collapsed.value = true
+  },
+)
 
 /** 有内容才显示（思考/工具都没有时不占位） */
 const hasItems = computed(() => props.items.length > 0)
@@ -127,8 +148,8 @@ const showHeader = computed(() => hasItems.value)
         </div>
       </div>
 
-      <!-- 结束节点 -->
-      <div v-if="!running && items.length" class="step-row last done-row">
+      <!-- 结束节点：仅整轮真正结束（turn.completed）后出现；未完成时不出 -->
+      <div v-if="done && !running && items.length" class="step-row last done-row">
         <span class="step-icon icon--done">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>
         </span>

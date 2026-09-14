@@ -158,11 +158,13 @@ function plainText(): string {
       <span class="tool-status-dots"><span /><span /><span /></span>
     </div>
 
-    <!-- Agent 步骤时间线：顶部折叠头 + 思考/工具行（不同前缀图标）；正文开始输出即自动折叠 -->
+    <!-- Agent 步骤时间线：顶部折叠头 + 思考/说明/工具行（不同前缀图标）；
+         结论开始输出即自动折叠，整轮结束后才出现「完成」节点 -->
     <StepTimeline
       v-if="message.timeline?.length"
       :items="message.timeline"
       :answer-started="!!visibleText"
+      :done="!message.isStreaming"
     />
 
     <!-- 正文 + 富媒体卡片：按后端响应顺序交错渲染 -->
