@@ -353,6 +353,8 @@ onUnmounted(() => {
 
 /* ===== 起始对话框：放大 + 细灰描边（仅空态；会话中的输入条保持紧凑） ===== */
 .empty-composer :deep(.input-row) {
+  /* 空态输入框加高后按钮需垂直居中（会话中多行输入保持贴底） */
+  align-items: center;
   border: 1px solid #d9d9d9;
   border-radius: 18px;
   padding: 10px 12px;
