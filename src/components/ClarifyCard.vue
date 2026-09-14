@@ -68,6 +68,7 @@ function optLabel(opt: ClarifyOption): string {
 
     <!-- 已确认/已忽略：只读展示结果，选项不可再点 -->
     <div v-if="locked" class="clarify-answer">
+      <span class="opt-no done-mark">✓</span>
       <div class="opt-body stacked">
         <template v-if="props.clarify.ignored">
           <span class="opt-label opt-ignored">已忽略选项</span>
@@ -80,7 +81,7 @@ function optLabel(opt: ClarifyOption): string {
       <span class="clarify-done-chip">{{ props.clarify.ignored ? '已忽略' : '已确认' }}</span>
     </div>
 
-    <!-- 待确认：编号竖排选项 + 末行自由输入 + 确认按钮 -->
+    <!-- 待确认：圆形编号选项（标题 + 说明两行）+ 末行自由输入 + 确认 -->
     <template v-else>
       <div class="clarify-opts">
         <button
@@ -92,21 +93,24 @@ function optLabel(opt: ClarifyOption): string {
           @click="pick(o)"
         >
           <span class="opt-no">{{ i + 1 }}</span>
-          <span class="opt-body">
+          <span class="opt-body stacked">
             <span class="opt-label">{{ o.label }}</span>
-            <span v-if="o.hint" class="opt-hint"> {{ o.hint }}</span>
+            <span v-if="o.hint" class="opt-hint">{{ o.hint }}</span>
           </span>
         </button>
 
         <div class="clarify-row custom-row" :class="{ filled: customPicked }">
           <span class="opt-no">{{ clarify.options.length + 1 }}</span>
-          <input
-            v-model="customText"
-            class="custom-input"
-            type="text"
-            placeholder="输入你的回答..."
-            @focus="onCustomFocus"
-          />
+          <span class="opt-body stacked custom-body">
+            <input
+              v-model="customText"
+              class="custom-input"
+              type="text"
+              placeholder="输入你的回答..."
+              @focus="onCustomFocus"
+            />
+            <span class="opt-hint custom-hint">如果以上都不符，或需要其他信息，您可以在这里输入</span>
+          </span>
         </div>
       </div>
 
@@ -120,146 +124,154 @@ function optLabel(opt: ClarifyOption): string {
 </template>
 
 <style scoped>
-/* 卡片：保持灰白底 + 蓝色虚线边框 */
+/* 澄清卡片：白底融入消息区，选项之间以极浅分隔线区隔（无外框） */
 .clarify-card {
-  margin: 8px 0;
-  padding: 12px 14px;
-  border: 1px dashed var(--primary);
-  border-radius: var(--radius-sm);
-  background: var(--bg-chat-dark);
+  margin: 10px 0 12px;
 }
 
 .clarify-q {
-  margin-bottom: 10px;
-  color: var(--text-primary);
-  font-size: 13px;
+  margin-bottom: 6px;
+  padding: 0 10px;
+  color: #1a1f36;
+  font-size: 15px;
   font-weight: 600;
+  line-height: 1.6;
 }
 
 .clarify-opts {
-  display: grid;
-  gap: 8px;
+  display: block;
 }
 
-/* 选项行：编号 + 加粗标签 + 灰色说明（同一行），蓝色边框 */
+/* 选项行：圆形编号徽标 + 标题/说明两行；行间一条浅分隔线 */
 .clarify-row {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   align-items: flex-start;
   width: 100%;
-  padding: 8px 12px;
-  border: 1px solid var(--primary);
-  border-radius: var(--radius-sm);
+  padding: 12px 10px;
+  border: none;
+  border-bottom: 1px solid #eef2f8;
+  border-radius: 10px;
   background: transparent;
   text-align: left;
   cursor: pointer;
   transition:
     background 0.15s,
+    box-shadow 0.15s;
+}
+
+.clarify-row:first-child {
+  border-top: 1px solid #eef2f8;
+}
+
+/* 悬停/选中：淡蓝底 + 内描边（即参考图中的高亮态） */
+.clarify-row:hover,
+.clarify-row.picked {
+  background: #f3f7fe;
+  box-shadow: inset 0 0 0 1px #a9c8fd;
+}
+
+/* 圆形编号徽标 */
+.opt-no {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #e5edfb;
+  color: #576182;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  transition:
+    background 0.15s,
     color 0.15s;
 }
 
-.clarify-row:hover {
-  background: rgb(50 104 255 / 6%);
-}
-
-.clarify-row.picked {
-  background: var(--primary);
-}
-
-.clarify-row.picked .opt-no,
-.clarify-row.picked .opt-label {
+.clarify-row:hover .opt-no,
+.clarify-row.picked .opt-no {
+  background: #3d8afe;
   color: #fff;
 }
 
-.clarify-row.picked .opt-hint {
-  color: rgb(255 255 255 / 75%);
-}
-
-.opt-no {
-  flex-shrink: 0;
-  min-width: 16px;
-  color: var(--text-hint);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-
+/* 标题 + 说明两行 */
 .opt-body {
   display: inline;
-  line-height: 1.7;
+  line-height: 1.6;
 }
 
 .opt-body.stacked {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
+  min-width: 0;
 }
 
 .opt-label {
-  color: var(--text-primary);
-  font-size: 13px;
+  color: #1a1f36;
+  font-size: 14px;
   font-weight: 600;
 }
 
 .opt-ignored {
-  color: var(--text-secondary);
+  color: #6b7798;
   font-weight: 400;
-}
-
-.opt-body:not(.stacked) .opt-hint {
-  /* 与前面选项文字保持约一个空格的距离，不依赖模板空白字符（会被压缩） */
-  margin-left: 6px;
 }
 
 .opt-hint {
-  color: var(--text-secondary);
+  color: #6b7798;
   font-size: 12.5px;
   font-weight: 400;
+  line-height: 1.5;
 }
 
-/* 末行自由输入：聚焦/有内容时轻蓝底；序号转主色加粗（不用蓝底白字，保持可读） */
+/* 末行自由输入：徽标 + 全宽输入 + 说明 */
 .custom-row {
-  align-items: center;
   cursor: text;
 }
 
-.custom-row:focus-within,
-.custom-row.filled {
-  background: rgb(50 104 255 / 6%);
-}
-
-.custom-row:focus-within .opt-no,
-.custom-row.filled .opt-no {
-  color: var(--primary);
-  font-weight: 600;
+.custom-body {
+  flex: 1;
 }
 
 .custom-input {
-  flex: 1;
+  width: 100%;
+  padding: 0;
   border: none;
   outline: none;
   background: transparent;
-  color: var(--text-primary);
-  font-size: 13px;
+  color: #1a1f36;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.6;
 }
 
 .custom-input::placeholder {
-  color: var(--text-hint);
+  color: #5a6484;
 }
 
-/* 确认按钮：蓝色边框字体的幽灵按钮 */
+.custom-hint {
+  color: #9093aa;
+}
+
+/* 确认按钮：实心蓝胶囊 */
 .clarify-footer {
   display: flex;
   justify-content: flex-end;
-  margin-top: 10px;
+  margin-top: 12px;
+  padding: 0 10px;
 }
 
 .clarify-confirm {
-  padding: 5px 24px;
-  border: 1px solid var(--primary);
-  border-radius: var(--radius-full);
-  background: transparent;
-  color: var(--primary);
-  font-size: 12.5px;
+  padding: 7px 26px;
+  border: none;
+  border-radius: 9999px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
   transition:
     background 0.15s,
@@ -267,36 +279,43 @@ function optLabel(opt: ClarifyOption): string {
 }
 
 .clarify-confirm:hover:not(:disabled) {
-  background: var(--primary);
-  color: #fff;
+  background: #2456e0;
 }
 
 .clarify-confirm:disabled {
-  border-color: var(--border-normal);
-  color: var(--text-hint);
+  background: #eef1f6;
+  color: #a8b0bd;
   cursor: not-allowed;
 }
 
-/* 已确认态：与未选选项行同样的蓝色边框与内距（无底色、无序号），右侧留出徽标位 */
+/* 已确认态：淡蓝底 + 内描边，右侧「已确认」徽标 */
 .clarify-answer {
   position: relative;
   display: flex;
-  gap: 10px;
+  gap: 12px;
   align-items: flex-start;
-  padding: 8px 64px 8px 12px;
-  border: 1px solid var(--primary);
-  border-radius: var(--radius-sm);
+  padding: 12px 64px 12px 10px;
+  border-radius: 10px;
+  background: #f3f7fe;
+  box-shadow: inset 0 0 0 1px #cfe0fd;
+}
+
+.done-mark {
+  background: #3d8afe;
+  color: #fff;
+  font-size: 12px;
 }
 
 .clarify-done-chip {
   position: absolute;
   top: 50%;
   right: 10px;
-  padding: 1px 8px;
-  border: 1px solid var(--primary);
-  border-radius: var(--radius-full);
-  color: var(--primary);
+  padding: 2px 10px;
+  border-radius: 9999px;
+  background: #e5edfb;
+  color: #3d8afe;
   font-size: 10.5px;
+  font-weight: 500;
   transform: translateY(-50%);
 }
 </style>
