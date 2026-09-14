@@ -140,6 +140,8 @@ function plainText(): string {
       :items="message.timeline"
       :answer-started="!!visibleText"
       :done="!message.isStreaming"
+      :collapsed-state="message.timelineCollapsed ?? null"
+      @collapse-change="v => (message.timelineCollapsed = v)"
     />
 
     <!-- 正文 + 富媒体卡片：按后端响应顺序交错渲染 -->

@@ -15,6 +15,13 @@ const props = defineProps<{
   answerStarted: boolean
   /** 整轮是否已真正结束（turn.completed）：只有结束后才显示「完成」节点 */
   done: boolean
+  /** 折叠态（消息上持久化，undefined/null = 用户未手动设置过） */
+  collapsedState?: boolean | null
+}>()
+
+const emit = defineEmits<{
+  /** 折叠态变化：上层存到消息上，切换会话/刷新后保持 */
+  collapseChange: [collapsed: boolean]
 }>()
 
 const TOOL_LABEL: Record<string, string> = {
@@ -102,18 +109,39 @@ const summaryText = computed(() => {
   return tools ? `已完成 ${tools} 步` : '思考完成'
 })
 
-/** 折叠态：正文开始输出后自动折叠；新一轮思考/工具进入且结论未开始 → 重新展开 */
-const collapsed = ref(props.answerStarted)
+/**
+ * 折叠态：优先取消息上持久化的用户选择（collapsedState），未设置时按 answerStarted 推断
+ * （正文已输出=折叠）。任何变化都会 emit 回上层存到消息上——切换会话/刷新后保持原样。
+ */
+const collapsed = ref(props.collapsedState ?? props.answerStarted)
+
+function setCollapsed(v: boolean): void {
+  if (collapsed.value === v) {
+    return
+  }
+  collapsed.value = v
+  emit('collapseChange', v)
+}
 
 function toggleCollapsed(): void {
-  collapsed.value = !collapsed.value
+  setCollapsed(!collapsed.value)
 }
+
+// 外部（消息数据）变化时同步，保证与持久化状态一致
+watch(
+  () => props.collapsedState,
+  v => {
+    if (v != null && v !== collapsed.value) {
+      collapsed.value = v
+    }
+  },
+)
 
 // 结论开始输出 → 自动折叠（实时流下同样生效）
 watch(
   () => props.answerStarted,
   started => {
-    if (started) collapsed.value = true
+    if (started) setCollapsed(true)
   },
 )
 
@@ -121,7 +149,7 @@ watch(
 watch(
   () => props.items.length,
   () => {
-    if (!props.answerStarted) collapsed.value = false
+    if (!props.answerStarted) setCollapsed(false)
   },
 )
 
@@ -129,7 +157,7 @@ watch(
 watch(
   () => props.done,
   finished => {
-    if (finished) collapsed.value = true
+    if (finished) setCollapsed(true)
   },
 )
 

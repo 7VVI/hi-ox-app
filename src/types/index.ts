@@ -71,6 +71,8 @@ export interface ChatMessage {
   feedback?: 'good' | 'bad' | null
   /** Agent 步骤时间线：思考 / 工具调用按发生顺序（新协议才有，旧消息为空） */
   timeline?: TimelineItem[]
+  /** 时间线折叠态（用户手动设置后持久化：切换会话/刷新保持） */
+  timelineCollapsed?: boolean
 
   /** ==== assistant 专属 ==== */
   isStreaming?: boolean

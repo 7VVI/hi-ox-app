@@ -57,6 +57,7 @@ function persistMessages(sessionId: string, msgs: ChatMessage[]): void {
     turnSeq: m.turnSeq,
     feedback: m.feedback,
     timeline: m.timeline,
+    timelineCollapsed: m.timelineCollapsed,
     attachments: m.attachments,
     citations: m.citations,
     clarify: m.clarify,
