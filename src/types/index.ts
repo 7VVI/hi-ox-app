@@ -42,6 +42,11 @@ export interface ClarifyAnswer {
 export type MessageRole = 'user' | 'assistant'
 
 /** 工具链状态展示 */
+export type TimelineItem =
+  | { kind: 'think'; text: string }
+  | { kind: 'text'; text: string }
+  | { kind: 'tool'; tool: string; state: string; durationMs?: number | null; error?: string | null; query?: string | null; result?: string | null }
+
 export interface ToolStatusItem {
   tool: string
   state: 'started' | 'finished' | 'failed'
@@ -64,6 +69,8 @@ export interface ChatMessage {
   turnSeq?: number | null
   /** 点赞/点踩结果：确认后锁定，不可再次反馈 */
   feedback?: 'good' | 'bad' | null
+  /** Agent 步骤时间线：思考 / 工具调用按发生顺序（新协议才有，旧消息为空） */
+  timeline?: TimelineItem[]
 
   /** ==== assistant 专属 ==== */
   isStreaming?: boolean

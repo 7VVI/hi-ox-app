@@ -6,6 +6,7 @@ import type {
   ClarifyAnswer,
   QueuedMessage,
   SendMessageRequest,
+  TimelineItem,
 } from '@/types'
 import { showToast } from '@/utils/toast'
 
@@ -55,6 +56,7 @@ function persistMessages(sessionId: string, msgs: ChatMessage[]): void {
     turnId: m.turnId,
     turnSeq: m.turnSeq,
     feedback: m.feedback,
+    timeline: m.timeline,
     attachments: m.attachments,
     citations: m.citations,
     clarify: m.clarify,
@@ -98,6 +100,7 @@ function newAssistantMessage(): ChatMessage {
     isStreaming: true,
     toolStatus: 'waiting',
     tools: [],
+    timeline: [],
     attachments: [],
     citations: null,
     clarify: null,
@@ -398,13 +401,29 @@ export function useStreamChat() {
           msg.toolStatus = 'done'
         }
         break
-      case 'tool.status':
+      case 'tool.status': {
         msg.tools.push({
           tool: p.tool,
           state: p.state,
           durationMs: p.durationMs ?? null,
           error: p.error ?? null,
         })
+        const tl2 = msg.timeline ?? (msg.timeline = [])
+        if (p.state === 'started') {
+          tl2.push({ kind: 'tool', tool: p.tool, state: 'started', durationMs: null, error: null })
+        } else {
+          const open = [...tl2].reverse().find((x): x is Extract<TimelineItem, { kind: 'tool' }> => x.kind === 'tool' && x.tool === p.tool && x.state === 'started')
+          if (open) {
+            open.state = p.state
+            open.durationMs = p.durationMs ?? null
+            open.error = p.error ?? null
+            open.result = p.result ?? null
+          } else {
+            tl2.push({ kind: 'tool', tool: p.tool, state: p.state, durationMs: p.durationMs ?? null, error: p.error ?? null })
+          }
+        }
+        break
+      }
         if (p.state === 'started') msg.toolStatus = 'searching'
         break
       case 'attachment.pushed':
@@ -418,6 +437,31 @@ export function useStreamChat() {
       case 'citation.listed':
         msg.citations = p.refs || []
         break
+      case 'reasoning.delta': {
+        const delta = p.text || ''
+        if (!delta) break
+        const tl = msg.timeline ?? (msg.timeline = [])
+        const lastItem = tl[tl.length - 1]
+        if (lastItem && lastItem.kind === 'think') {
+          lastItem.text += delta
+          // 凑满一句（。！？.!?）即定稿一行，后续增量开新行
+          const m2 = lastItem.text.match(/^([sS]*?[。！？.!?])([sS]*)$/)
+          if (m2) {
+            lastItem.text = m2[1]
+            tl.push({ kind: 'think', text: m2[2] })
+          }
+        } else {
+          tl.push({ kind: 'think', text: delta })
+        }
+        break
+      }
+      case 'loop.text': {
+        const t2 = p.text || ''
+        if (!t2) break
+        const tl3 = msg.timeline ?? (msg.timeline = [])
+        tl3.push({ kind: 'text', text: t2 })
+        break
+      }
       case 'clarify.requested':
         msg.clarify = { question: p.question, options: p.options || [], chosen: null, chosenText: null }
         break

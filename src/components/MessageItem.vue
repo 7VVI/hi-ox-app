@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { renderMarkdown } from '@/utils/markdown'
 import type { Attachment, ChatMessage, ClarifyAnswer } from '@/types'
 import ProductCard from '@/components/ProductCard.vue'
 import DocCard from '@/components/DocCard.vue'
 import ClarifyCard from '@/components/ClarifyCard.vue'
+import StepTimeline from '@/components/StepTimeline.vue'
 import SvgIcon from '@/components/SvgIcon.vue'
 
 const props = defineProps<{
@@ -20,41 +21,24 @@ const emit = defineEmits<{
   regenerate: [messageId: string]
 }>()
 
-const TOOL_LABEL: Record<string, string> = {
-  knowledge_search: '知识检索',
-  product_catalog: '产品目录',
-  document_delivery: '文档检索',
-  web_search: '联网搜索',
-  ask_clarify: '澄清',
-  transfer_human: '转人工',
-  create_ticket: '建工单',
-}
-
 /**
  * 豆包式状态卡：仅工具执行中显示「正在X」。
- * 工具一结束即由下方常驻汇总行接管（与最终显示效果一致，无卡片背景）。
+ * 工具一结束即由 StepTimeline 时间线接管（trunk 竖线 + 图标 + 扫光，无卡片背景）。
  */
 const activeTool = computed<string | null>(() => {
   if (!props.message.isStreaming) return null
   const events = props.message.tools
   const last = events[events.length - 1]
-  return last && last.state === 'started' ? TOOL_LABEL[last.tool] || last.tool : null
-})
-
-/** 已结束的工具调用（供汇总展开明细） */
-const finishedTools = computed(() => props.message.tools.filter(t => t.state !== 'started'))
-
-/** 汇总文案：去重后的工具名，如「联网搜索 · 知识检索 · 产品目录」 */
-const toolSummary = computed(() => {
-  const seen: string[] = []
-  for (const t of props.message.tools) {
-    const label = TOOL_LABEL[t.tool] || t.tool
-    if (!seen.includes(label)) seen.push(label)
+  const LABEL: Record<string, string> = {
+    knowledge_search: '知识检索',
+    document_delivery: '文档检索',
+    web_search: '联网搜索',
+    skill: '加载技能',
+    ask_clarify: '澄清',
+    transfer_human: '转人工',
   }
-  return seen.join(' · ')
+  return last && last.state === 'started' ? LABEL[last.tool] || last.tool : null
 })
-
-const summaryExpanded = ref(false)
 
 /** 反馈：已确认（feedback 置位）或轮次序号缺失（旧消息/降级轮）后锁定，不可再次反馈 */
 const feedbackLocked = computed(() => !props.message.turnSeq || !!props.message.feedback)
@@ -63,8 +47,6 @@ const ratedGood = computed(() => props.message.feedback === 'good')
 const ratedBad = computed(() => props.message.feedback === 'bad')
 
 /** 工具已结束但结果文本还没开始输出：汇总行尾显示加载点，文本开始后变为 › */
-const summaryLoading = computed(() => props.message.isStreaming && !props.message.text)
-
 /**
  * 正文可见文本：澄清轮的助手正文就是澄清问题本身（后端会先把问题作为 delta.text 下发），
  * 该问题统一由澄清卡片在框内展示，正文不再重复渲染同一句；非澄清消息原样返回。
@@ -176,22 +158,12 @@ function plainText(): string {
       <span class="tool-status-dots"><span /><span /><span /></span>
     </div>
 
-    <!-- 工具调用汇总（豆包式常驻小字，点击展开每次调用耗时）；
-     文本未开始输出时尾部为加载点，文本开始后变为 › -->
-    <div
-      v-if="!activeTool && message.tools.length"
-      class="tool-summary"
-      @click="summaryExpanded = !summaryExpanded"
-    >
-      <span>{{ toolSummary }}</span>
-      <span v-if="summaryLoading" class="tool-status-dots"><span /><span /><span /></span>
-      <span v-else class="tool-summary-arrow" :class="{ open: summaryExpanded }">›</span>
-    </div>
-    <div v-if="summaryExpanded && finishedTools.length" class="tool-detail">
-      <div v-for="(t, i) in finishedTools" :key="i" class="tool-detail-item">
-        {{ TOOL_LABEL[t.tool] || t.tool }}<template v-if="t.durationMs != null"> · {{ t.durationMs }}ms</template><template v-else-if="t.state === 'failed'"> · 失败</template>
-      </div>
-    </div>
+    <!-- Agent 步骤时间线：顶部折叠头 + 思考/工具行（不同前缀图标）；正文开始输出即自动折叠 -->
+    <StepTimeline
+      v-if="message.timeline?.length"
+      :items="message.timeline"
+      :answer-started="!!visibleText"
+    />
 
     <!-- 正文 + 富媒体卡片：按后端响应顺序交错渲染 -->
     <template v-for="(b, bi) in contentBlocks" :key="bi">
