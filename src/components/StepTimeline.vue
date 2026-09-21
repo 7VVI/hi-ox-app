@@ -270,10 +270,10 @@ const showHeader = computed(() => hasItems.value)
 }
 
 .head-text {
-  font-size: 14.5px;
+  font-size: 12.5px;
   line-height: 1.55;
   color: var(--step-text);
-  font-weight: 500;
+  font-weight: 400;
 }
 
 /* 进行中：文字扫光 */
@@ -288,7 +288,7 @@ const showHeader = computed(() => hasItems.value)
 }
 
 .head-count {
-  font-size: 12.5px;
+  font-size: 11.5px;
   color: var(--step-hint);
 }
 
@@ -318,18 +318,18 @@ const showHeader = computed(() => hasItems.value)
 .step-row {
   position: relative;
   display: flex;
-  gap: 12px;
+  gap: 10px;
   padding-left: 2px;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 
 /* trunk 竖线（连接各步骤的图标） */
 .step-row:not(.last)::before {
   content: '';
   position: absolute;
-  left: 12px;
-  top: 26px;
-  bottom: -19px;
+  left: 9px;
+  top: 21px;
+  bottom: -15px;
   width: 0;
   border-left: 1px solid var(--step-line);
 }
@@ -345,8 +345,8 @@ const showHeader = computed(() => hasItems.value)
 
 .step-icon {
   flex-shrink: 0;
-  width: 25px;
-  height: 25px;
+  width: 20px;
+  height: 20px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -354,8 +354,8 @@ const showHeader = computed(() => hasItems.value)
 }
 
 .step-icon svg {
-  width: 19px;
-  height: 19px;
+  width: 14px;
+  height: 14px;
 }
 
 /* 不同类型图标配色 */
@@ -392,11 +392,11 @@ const showHeader = computed(() => hasItems.value)
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 24px;
+  min-height: 20px;
 }
 
 .step-title {
-  font-size: 14.5px;
+  font-size: 12.5px;
   line-height: 1.55;
   color: var(--step-text);
   white-space: nowrap;
@@ -429,8 +429,8 @@ const showHeader = computed(() => hasItems.value)
 /* loop 解说词正文 */
 .step-loop-text {
   margin-top: 4px;
-  font-size: 13.5px;
-  line-height: 1.75;
+  font-size: 12px;
+  line-height: 1.7;
   color: #6b7280;
   white-space: pre-wrap;
   word-break: break-word;
@@ -453,7 +453,7 @@ const showHeader = computed(() => hasItems.value)
 .step-think-preview {
   flex: 1;
   min-width: 0;
-  font-size: 13.5px;
+  font-size: 12px;
   line-height: 1.6;
   color: var(--step-hint);
   white-space: nowrap;
@@ -471,7 +471,7 @@ const showHeader = computed(() => hasItems.value)
 .step-keywords-inline {
   flex: 1;
   min-width: 0;
-  font-size: 13.5px;
+  font-size: 12px;
   line-height: 1.55;
   color: #6b7280;
   overflow: hidden;
@@ -481,7 +481,7 @@ const showHeader = computed(() => hasItems.value)
 
 .step-result {
   margin-top: 3px;
-  font-size: 13px;
+  font-size: 11.5px;
   line-height: 1.55;
   color: var(--step-hint);
   overflow: hidden;
@@ -496,7 +496,7 @@ const showHeader = computed(() => hasItems.value)
 }
 
 .done-text {
-  font-size: 14px;
+  font-size: 12px;
   color: var(--step-hint);
 }
 
