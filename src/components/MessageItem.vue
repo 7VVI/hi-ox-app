@@ -250,6 +250,9 @@ function plainText(): string {
 
 .ai-content {
   margin: 0 0 8px;
+  /* 弹性列内的宽度约束：防超宽代码/表格把消息撑破容器，溢出交给内部滚动 */
+  max-width: 100%;
+  min-width: 0;
 }
 
 /* 工具调用状态：与结束后的汇总行同款灰色小字（无卡片底、无蓝色加粗） */
