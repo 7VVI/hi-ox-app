@@ -209,6 +209,12 @@ export function useStreamChat() {
   }
 
   function flushCurrent(): void {
+    // 有生成中的流时，切走前登记实时消息数组——切回时 liveMessages 命中，
+    // 恢复的是流的"活引用"（增量继续渲染），而不是切走瞬间的过期 localStorage 快照
+    //（快照恢复会导致界面与后台数据流脱钩：正文永远停在切换时刻，表现为"卡死"）
+    if (state.currentSessionId && activeStreams.has(state.currentSessionId)) {
+      liveMessages.set(state.currentSessionId, state.messages)
+    }
     persistSession(state.currentSessionId, state.messages)
   }
 
