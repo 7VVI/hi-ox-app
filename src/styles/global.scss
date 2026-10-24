@@ -279,16 +279,6 @@ body {
   }
 }
 
-.typing-cursor {
-  display: inline-block;
-  width: 2px;
-  height: 1em;
-  margin-left: 2px;
-  background: var(--primary);
-  vertical-align: text-bottom;
-  animation: blink 1s infinite;
-}
-
 /* ===== 富媒体占位符标签（【产品:P102】） ===== */
 .ph-tag {
   display: inline-block;

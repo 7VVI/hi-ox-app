@@ -67,46 +67,11 @@ const contentBlocks = computed<ContentBlock[]>(() => {
   return blocks
 })
 
-const lastTextIdx = computed(() => {
-  let idx = -1
-  contentBlocks.value.forEach((b, i) => {
-    if (b.kind === 'text' && b.text) idx = i
-  })
-  return idx
-})
-
-function renderSegment(seg: string, isLastText: boolean): string {
+function renderSegment(seg: string): string {
   let html = renderMarkdown(seg)
   // 富媒体占位符【产品:P102】→ 标签（卡片由 attachment 事件按位置独立渲染）
   html = html.replace(/【[^】]*】/g, (m: string) => `<span class="ph-tag">${m}</span>`)
-  if (props.message.isStreaming && isLastText) {
-    html = appendCursor(html)
-  }
   return html
-}
-
-/** 光标插进最后一个块级元素内部、紧跟文字（吞掉尾随 <br>），避免光标独占下一行 */
-function appendCursor(html: string): string {
-  const CURSOR = '<span class="typing-cursor"></span>'
-  const blockTail = html.match(/((?:<br\s*\/?>)*)(\s*)(<\/(?:p|li|h[1-6]|blockquote|td|pre)>)\s*$/)
-  if (blockTail && blockTail.index != null) {
-    const at = blockTail.index
-    return html.slice(0, at) + CURSOR + html.slice(at)
-  }
-  // 列表/表格收尾：光标要进到最后一个单元格内部（放外面会被浏览器另起一行）
-  if (/<\/(ul|ol)>\s*$/.test(html)) {
-    const li = html.lastIndexOf('</li>')
-    if (li >= 0) {
-      return html.slice(0, li) + CURSOR + html.slice(li)
-    }
-  }
-  if (/<\/table>\s*$/.test(html)) {
-    const td = html.lastIndexOf('</td>')
-    if (td >= 0) {
-      return html.slice(0, td) + CURSOR + html.slice(td)
-    }
-  }
-  return html + CURSOR
 }
 
 function plainText(): string {
@@ -149,7 +114,7 @@ function plainText(): string {
       <div
         v-if="b.kind === 'text' && b.text"
         class="ai-content markdown-body"
-        v-html="renderSegment(b.text, bi === lastTextIdx)"
+        v-html="renderSegment(b.text)"
       />
       <div v-else-if="b.kind === 'cards' && b.items.length" class="cards-block">
         <div v-if="b.items.some(a => a.kind === 'PRODUCT_CARD')" class="cards-row">
